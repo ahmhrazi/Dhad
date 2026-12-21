@@ -1,0 +1,450 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Core authenticated user profile with RBAC role, onboarding profile, and timezone settings. PII is strictly isolated to owner or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["student", "parent", "teacher", "admin", "super_admin", "academic_manager", "academic_supervisor", "finance_manager", "support_agent", "content_manager"]
+        },
+        "secondaryRoles": { "type": "array" },
+        "learnerType": { "type": "string", "enum": ["adult", "child", "none"] },
+        "interfaceLanguage": { "type": "string", "enum": ["en", "ar"] },
+        "nativeLanguage": { "type": "string", "maxLength": 60 },
+        "timezone": { "type": "string", "maxLength": 80 },
+        "countryCode": { "type": "string", "maxLength": 10 },
+        "learningGoal": { "type": "string", "maxLength": 300 },
+        "currentLevel": { "type": "string", "enum": ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"] },
+        "onboardingCompleted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "suspended", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "interfaceLanguage", "status", "createdAt", "updatedAt"]
+    },
+    "StudentProfile": {
+      "title": "Student Record",
+      "description": "Academic student profile separated from base user account for adult and child learners.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentUid": { "type": "string", "maxLength": 128 },
+        "studentCode": { "type": "string", "maxLength": 40 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentType": { "type": "string", "enum": ["child", "adult"] },
+        "assignedTeacherUid": { "type": "string", "maxLength": 128 },
+        "currentLevel": { "type": "string", "enum": ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"] },
+        "programId": { "type": "string", "maxLength": 128 },
+        "timezone": { "type": "string", "maxLength": 80 },
+        "nativeLanguage": { "type": "string", "maxLength": 60 },
+        "learningGoal": { "type": "string", "maxLength": 300 },
+        "consentStatus": { "type": "string", "enum": ["granted", "pending", "not_required"] },
+        "canManageBilling": { "type": "boolean" },
+        "canManageAccount": { "type": "boolean" },
+        "canViewProgress": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "paused", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "displayName", "studentType", "currentLevel", "status", "createdAt", "updatedAt"]
+    },
+    "Program": {
+      "title": "Academic Program",
+      "description": "Top-level academic program (e.g., MSA for Adults, MSA for Kids).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 80 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "descriptionEn": { "type": "string", "maxLength": 600 },
+        "descriptionAr": { "type": "string", "maxLength": 600 },
+        "targetAgeGroup": { "type": "string", "enum": ["kids", "adults", "all"] },
+        "trackCode": { "type": "string", "maxLength": 40 },
+        "levels": { "type": "array" },
+        "estimatedWeeks": { "type": "number" },
+        "priceUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["published", "draft", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "titleEn", "titleAr", "targetAgeGroup", "trackCode", "status", "createdAt", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Versioned course inside a program track and CEFR level.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programId": { "type": "string", "maxLength": 128 },
+        "levelCode": { "type": "string", "enum": ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"] },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "summaryEn": { "type": "string", "maxLength": 500 },
+        "summaryAr": { "type": "string", "maxLength": 500 },
+        "curriculumVersion": { "type": "number" },
+        "estimatedHours": { "type": "number" },
+        "lessonCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["published", "draft", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "programId", "levelCode", "titleEn", "titleAr", "curriculumVersion", "status", "createdAt", "updatedAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Structured lesson with learning objectives, Arabic reading/audio content, vocabulary, and linked interactive activities.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "moduleTitleEn": { "type": "string", "maxLength": 140 },
+        "moduleTitleAr": { "type": "string", "maxLength": 140 },
+        "sequence": { "type": "number" },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "levelCode": { "type": "string", "enum": ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"] },
+        "curriculumVersion": { "type": "number" },
+        "estimatedMinutes": { "type": "number" },
+        "arabicPassage": { "type": "string", "maxLength": 2000 },
+        "transliteration": { "type": "string", "maxLength": 1500 },
+        "englishExplanation": { "type": "string", "maxLength": 2000 },
+        "isFreePreview": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "draft", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "sequence", "titleEn", "titleAr", "levelCode", "curriculumVersion", "status", "createdAt", "updatedAt"]
+    },
+    "PublicTeacher": {
+      "title": "Public Teacher Directory",
+      "description": "Non-PII public profile of academy-assigned certified Arabic teachers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "titleEn": { "type": "string", "maxLength": 120 },
+        "titleAr": { "type": "string", "maxLength": 120 },
+        "bioEn": { "type": "string", "maxLength": 500 },
+        "bioAr": { "type": "string", "maxLength": 500 },
+        "qualification": { "type": "string", "maxLength": 160 },
+        "experienceYears": { "type": "number" },
+        "languages": { "type": "array" },
+        "ageGroups": { "type": "array" },
+        "levels": { "type": "array" },
+        "avatarUrl": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["active", "inactive"] }
+      },
+      "required": ["id", "displayName", "titleEn", "titleAr", "status"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student enrollment pinned to a specific curriculumVersion so curriculum edits never corrupt historical progress.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "programId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "curriculumVersion": { "type": "number" },
+        "levelCode": { "type": "string", "enum": ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"] },
+        "status": { "type": "string", "enum": ["active", "completed", "paused"] },
+        "progressPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentUid", "programId", "courseId", "curriculumVersion", "levelCode", "status", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "LessonProgress": {
+      "title": "Lesson Progress",
+      "description": "Tracks activity completion, quiz scores, and lesson completion status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "curriculumVersion": { "type": "number" },
+        "status": { "type": "string", "enum": ["not_started", "in_progress", "completed"] },
+        "bestScore": { "type": "number" },
+        "attemptsCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentUid", "courseId", "lessonId", "curriculumVersion", "status", "bestScore", "attemptsCount", "updatedAt"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Homework assignment linked to a lesson and assigned by a teacher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "teacherUid": { "type": "string", "maxLength": 128 },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleAr": { "type": "string", "maxLength": 160 },
+        "instructions": { "type": "string", "maxLength": 1500 },
+        "dueAt": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["assigned", "submitted", "graded"] },
+        "submissionText": { "type": "string", "maxLength": 3000 },
+        "grade": { "type": "number" },
+        "teacherFeedback": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentUid", "teacherUid", "titleEn", "status", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Live Class Booking",
+      "description": "One-to-one or group live class reservation with UTC timestamps, attendance, and lesson report link.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "teacherUid": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "lessonTitle": { "type": "string", "maxLength": 160 },
+        "bookingType": { "type": "string", "enum": ["one_to_one", "group"] },
+        "groupCapacity": { "type": "number" },
+        "groupCount": { "type": "number" },
+        "slotKey": { "type": "string", "maxLength": 160 },
+        "startAtIso": { "type": "string", "maxLength": 40 },
+        "endAtIso": { "type": "string", "maxLength": 40 },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled", "no_show", "rescheduled"] },
+        "attendanceStatus": { "type": "string", "enum": ["unmarked", "present", "absent", "late"] },
+        "sessionRoomCode": { "type": "string", "maxLength": 60 },
+        "lessonSummary": { "type": "string", "maxLength": 1500 },
+        "recommendations": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentUid", "teacherUid", "bookingType", "startAtIso", "endAtIso", "status", "createdAt", "updatedAt"]
+    },
+    "Plan": {
+      "title": "Commercial Plan",
+      "description": "Subscription or full-program package available for purchase.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 40 },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "nameAr": { "type": "string", "maxLength": 120 },
+        "billingType": { "type": "string", "enum": ["monthly", "annual", "one_time"] },
+        "priceUsd": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "liveCreditsMonthly": { "type": "number" },
+        "includesTeacherReview": { "type": "boolean" },
+        "targetAudienceEn": { "type": "string", "maxLength": 160 },
+        "targetAudienceAr": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["active", "archived"] }
+      },
+      "required": ["id", "code", "nameEn", "nameAr", "billingType", "priceUsd", "currency", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Commercial purchase record created before payment confirmation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "buyerUid": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "maxLength": 128 },
+        "planName": { "type": "string", "maxLength": 120 },
+        "subtotalUsd": { "type": "number" },
+        "discountUsd": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "provider": { "type": "string", "enum": ["sandbox_adapter"] },
+        "idempotencyKey": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "paid", "refunded", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderNumber", "buyerUid", "studentUid", "planId", "totalUsd", "currency", "idempotencyKey", "status", "createdAt", "updatedAt"]
+    },
+    "Entitlement": {
+      "title": "Entitlement",
+      "description": "Decoupled access right granted only after verified payment confirmation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "buyerUid": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "maxLength": 128 },
+        "planCode": { "type": "string", "maxLength": 40 },
+        "accessScope": { "type": "string", "enum": ["self_paced", "guided", "private_live", "group_live", "full_program"] },
+        "status": { "type": "string", "enum": ["active", "expired", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentUid", "buyerUid", "orderId", "planId", "accessScope", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification delivered to a specific user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "titleEn": { "type": "string", "maxLength": 140 },
+        "titleAr": { "type": "string", "maxLength": 140 },
+        "bodyEn": { "type": "string", "maxLength": 400 },
+        "bodyAr": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "enum": ["class", "assignment", "assessment", "billing", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientUid", "titleEn", "category", "read", "createdAt"]
+    },
+    "PublicCertificate": {
+      "title": "Public Certificate Verification",
+      "description": "Public verification record with minimal non-sensitive fields.",
+      "type": "object",
+      "properties": {
+        "verificationCode": { "type": "string", "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentFirstName": { "type": "string", "maxLength": 80 },
+        "programTitleEn": { "type": "string", "maxLength": 140 },
+        "programTitleAr": { "type": "string", "maxLength": 140 },
+        "levelCode": { "type": "string", "enum": ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"] },
+        "issuedAtIso": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["valid", "revoked"] }
+      },
+      "required": ["verificationCode", "studentFirstName", "programTitleEn", "levelCode", "issuedAtIso", "status"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable audit record for sensitive administrative, academic, or billing operations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "action", "entityType", "entityId", "summary", "createdAt"]
+    },
+    "PlacementAttempt": {
+      "title": "Placement Assessment Attempt",
+      "description": "Recorded placement test result used to assign CEFR level and learning plan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "scorePercent": { "type": "number" },
+        "recommendedLevel": { "type": "string", "enum": ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"] },
+        "correctCount": { "type": "number" },
+        "totalCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentUid", "scorePercent", "recommendedLevel", "correctCount", "totalCount", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "Support Ticket",
+      "description": "Student, parent, or teacher support inquiry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterUid": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requesterUid", "subject", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authenticated user account and onboarding preferences (PII restricted to owner/admin)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Trusted admin allowlist document IDs."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Student academic records and child-parent consent links."
+    },
+    "/programs/{programId}": {
+      "schema": { "$ref": "#/entities/Program" },
+      "description": "Public catalog of Modern Standard Arabic academic programs."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Versioned courses across CEFR levels."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Lessons linked to courses and curriculum versions."
+    },
+    "/public_teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/PublicTeacher" },
+      "description": "Public directory of academy-assigned certified Arabic teachers (zero PII)."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Student enrollments pinned to curriculumVersion."
+    },
+    "/lesson_progress/{progressId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Per-student lesson completion and activity score tracking."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Homework assignments, submissions, grades, and teacher feedback."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Live class reservations (1-to-1 and group) with UTC scheduling and lesson reports."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/Plan" },
+      "description": "Public subscription and full-program commercial plans."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Commercial purchase orders with idempotency keys."
+    },
+    "/entitlements/{entitlementId}": {
+      "schema": { "$ref": "#/entities/Entitlement" },
+      "description": "Verified access entitlements granted after confirmed order payment."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Per-user in-app notifications."
+    },
+    "/public_certificates/{verificationCode}": {
+      "schema": { "$ref": "#/entities/PublicCertificate" },
+      "description": "Minimal non-PII certificate verification records."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit trail."
+    },
+    "/placement_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/PlacementAttempt" },
+      "description": "Placement test results linked to studentUid."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support requests scoped to requesterUid or admin."
+    }
+  }
+}

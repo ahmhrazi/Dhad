@@ -1,0 +1,6 @@
+{
+  "name": "Global Arabic Academy",
+  "description": "Global digital academy platform for learning Modern Standard Arabic for non-native children and adults, uniting structured self-paced curricula, interactive exercises, live classes, parent oversight, teacher workflows, and commercial subscriptions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
