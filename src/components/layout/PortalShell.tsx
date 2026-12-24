@@ -36,6 +36,7 @@ const ADMIN_PORTAL_OPTIONS: { id: PortalView; en: string; ar: string }[] = [
   { id: 'teacher', en: 'Teacher View', ar: 'بوابة المعلم' },
   { id: 'admin', en: 'Admin & Academic', ar: 'الإدارة والأكاديمية' },
   { id: 'finance', en: 'Finance', ar: 'الإدارة المالية' },
+  { id: 'guide', en: 'Illustrated Guide (PDF)', ar: 'الدليل المصور (PDF)' },
 ];
 
 export function PortalShell({
