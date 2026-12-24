@@ -96,6 +96,19 @@ export async function sendWelcomeEmail(recipientName: string, lang: InterfaceLan
 
 /* -------------------- PUBLIC CATALOG (READ) -------------------- */
 
+async function withTransientRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+    if (msg.includes('unavailable') || msg.includes('offline') || msg.includes('network')) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+      return fn();
+    }
+    throw err;
+  }
+}
+
 export async function fetchPublicCatalog(isSignedIn: boolean): Promise<{
   programs: Program[];
   courses: Course[];
@@ -105,20 +118,20 @@ export async function fetchPublicCatalog(isSignedIn: boolean): Promise<{
   testimonials: Testimonial[];
 }> {
   const [programsSnap, coursesSnap, teachersSnap, plansSnap, testimonialsSnap] = await Promise.all([
-    getDocs(query(collection(db, 'programs'), limit(20))).catch((err) =>
+    withTransientRetry(() => getDocs(query(collection(db, 'programs'), limit(20)))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'programs')
     ),
-    getDocs(query(collection(db, 'courses'), limit(40))).catch((err) =>
+    withTransientRetry(() => getDocs(query(collection(db, 'courses'), limit(40)))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'courses')
     ),
-    getDocs(query(collection(db, 'public_teachers'), limit(20))).catch((err) =>
+    withTransientRetry(() => getDocs(query(collection(db, 'public_teachers'), limit(20)))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'public_teachers')
     ),
-    getDocs(query(collection(db, 'plans'), limit(20))).catch((err) =>
+    withTransientRetry(() => getDocs(query(collection(db, 'plans'), limit(20)))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'plans')
     ),
-    getDocs(
-      query(collection(db, 'testimonials'), where('status', '==', 'published'), limit(12))
+    withTransientRetry(() =>
+      getDocs(query(collection(db, 'testimonials'), where('status', '==', 'published'), limit(12)))
     ).catch(() => null),
   ]);
 
@@ -126,7 +139,7 @@ export async function fetchPublicCatalog(isSignedIn: boolean): Promise<{
     ? query(collection(db, 'lessons'), limit(60))
     : query(collection(db, 'lessons'), where('isFreePreview', '==', true), limit(20));
 
-  const lessonsSnap = await getDocs(lessonsQuery).catch((err) =>
+  const lessonsSnap = await withTransientRetry(() => getDocs(lessonsQuery)).catch((err) =>
     handleFirestoreError(err, OperationType.LIST, 'lessons')
   );
 

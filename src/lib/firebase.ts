@@ -9,7 +9,7 @@ import {
 import {
   initializeFirestore,
   collection,
-  getDocs,
+  getDocsFromServer,
   limit,
   query,
 } from 'firebase/firestore';
@@ -19,7 +19,7 @@ const app = initializeApp(firebaseConfig);
 
 export const db = initializeFirestore(
   app,
-  { experimentalAutoDetectLongPolling: true },
+  { experimentalForceLongPolling: true },
   firebaseConfig.firestoreDatabaseId
 );
 export const auth = getAuth(app);
@@ -126,11 +126,11 @@ export function parseFirestoreErrorMessage(raw: string): string {
 export async function testConnection(): Promise<boolean> {
   try {
     const q = query(collection(db, 'programs'), limit(1));
-    await getDocs(q);
+    await getDocsFromServer(q);
     return true;
   } catch (err) {
-    if (err instanceof Error && err.message.includes('offline')) {
-      console.warn('Firestore appears offline:', err.message);
+    if (err instanceof Error && (err.message.includes('offline') || err.message.includes('unavailable'))) {
+      console.warn('Firestore connection check failed:', err.message);
     }
     return false;
   }

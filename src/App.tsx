@@ -78,8 +78,9 @@ function AcademyAppShell() {
   }, [user]);
 
   useEffect(() => {
+    if (!authReady) return;
     void loadCatalog();
-  }, [loadCatalog]);
+  }, [authReady, loadCatalog]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
