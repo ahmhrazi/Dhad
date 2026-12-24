@@ -16,7 +16,7 @@ export type AcademyRole =
 export type CefrLevel = 'Pre-A1' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type InterfaceLanguage = 'en' | 'ar';
 export type LearnerType = 'adult' | 'child' | 'none';
-export type PortalView = 'public' | 'guide' | 'placement' | 'onboarding' | 'student' | 'parent' | 'teacher' | 'admin' | 'finance';
+export type PortalView = 'public' | 'placement' | 'onboarding' | 'student' | 'parent' | 'teacher' | 'admin' | 'finance';
 
 export const CEFR_LEVELS: CefrLevel[] = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 

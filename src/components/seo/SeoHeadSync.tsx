@@ -40,10 +40,6 @@ export function SeoHeadSync({ view }: SeoHeadSyncProps) {
         ar: 'ضَاد — العربية بكل سهولة | Dhad',
         en: 'Dhad — Arabic Made Effortless | ضَاد',
       },
-      guide: {
-        ar: 'الدليل التعريفي المصور للمنصة — ضَاد | Dhad Platform Guide',
-        en: 'Illustrated Platform Guide — Dhad | ضَاد',
-      },
       placement: {
         ar: 'اختبار تحديد المستوى — ضَاد | Dhad',
         en: 'Arabic Placement Test — Dhad | ضَاد',

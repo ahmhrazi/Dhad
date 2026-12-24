@@ -81,7 +81,6 @@ interface PublicLandingPageProps {
   onSignOut?: () => void;
   onOpenPortal: () => void;
   onOpenAdmin?: () => void;
-  onOpenGuide?: () => void;
   onStartPlacement: () => void;
   onSelectPlan: (plan: Plan) => void;
 }
@@ -101,7 +100,6 @@ export function PublicLandingPage({
   onSignOut,
   onOpenPortal,
   onOpenAdmin,
-  onOpenGuide,
   onStartPlacement,
   onSelectPlan,
 }: PublicLandingPageProps) {
@@ -514,7 +512,7 @@ export function PublicLandingPage({
 
             <nav
               aria-label="Primary navigation"
-              className="hidden lg:flex items-center gap-6 text-sm font-medium text-academy-subtle"
+              className="hidden lg:flex items-center gap-8 text-sm font-medium text-academy-subtle"
             >
               {navLinks.map((link) => (
                 <a
@@ -525,15 +523,6 @@ export function PublicLandingPage({
                   {link.label}
                 </a>
               ))}
-              {onOpenGuide && (
-                <button
-                  type="button"
-                  onClick={onOpenGuide}
-                  className="gaa-nav-link text-academy-emerald hover:text-academy-navy transition-colors whitespace-nowrap shrink-0 cursor-pointer font-semibold"
-                >
-                  {lang === 'ar' ? 'دليل المنصة' : 'Guide'}
-                </button>
-              )}
             </nav>
 
             <div className="flex items-center gap-2.5 shrink-0">
@@ -604,18 +593,6 @@ export function PublicLandingPage({
                   {link.label}
                 </a>
               ))}
-              {onOpenGuide && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenGuide();
-                  }}
-                  className="py-3.5 text-start text-sm font-semibold text-academy-emerald hover:text-academy-navy transition-colors cursor-pointer"
-                >
-                  {lang === 'ar' ? 'الدليل التعريفي المصور (PDF)' : 'Illustrated Platform Guide'}
-                </button>
-              )}
             </nav>
             <div className="space-y-3 pt-4 border-t border-academy-border">
               <PWAInstallButton variant="drawer" />
@@ -1740,17 +1717,6 @@ export function PublicLandingPage({
                       </a>
                     </li>
                   ))}
-                  {onOpenGuide && (
-                    <li>
-                      <button
-                        type="button"
-                        onClick={onOpenGuide}
-                        className="font-semibold text-academy-emerald hover:text-academy-navy transition-colors cursor-pointer"
-                      >
-                        {lang === 'ar' ? 'الدليل التعريفي المصور' : 'Illustrated Platform Guide'}
-                      </button>
-                    </li>
-                  )}
                 </ul>
               </div>
 
