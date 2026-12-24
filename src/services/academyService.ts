@@ -173,26 +173,57 @@ export async function verifyPublicCertificate(code: string): Promise<PublicCerti
 /* -------------------- ADMIN CATALOG BOOTSTRAP SEED -------------------- */
 
 export async function initializeAcademyCatalog(actorUid: string): Promise<{ counts: Record<string, number> }> {
+  const timestampedEntries: Array<{
+    collectionName: 'programs' | 'courses' | 'lessons' | 'testimonials';
+    id: string;
+    payload: Record<string, unknown>;
+  }> = [
+    ...SEED_PROGRAMS.map((p) => ({
+      collectionName: 'programs' as const,
+      id: p.id,
+      payload: p as Record<string, unknown>,
+    })),
+    ...SEED_COURSES.map((c) => ({
+      collectionName: 'courses' as const,
+      id: c.id,
+      payload: c as Record<string, unknown>,
+    })),
+    ...SEED_LESSONS.map((l) => ({
+      collectionName: 'lessons' as const,
+      id: l.id,
+      payload: l as Record<string, unknown>,
+    })),
+    ...SEED_TESTIMONIALS.map((t) => ({
+      collectionName: 'testimonials' as const,
+      id: t.id,
+      payload: t as Record<string, unknown>,
+    })),
+  ];
+
+  const existingFlags = await Promise.all(
+    timestampedEntries.map(async (entry) => {
+      const ref = doc(db, entry.collectionName, entry.id);
+      const snap = await getDoc(ref);
+      return { ...entry, ref, exists: snap.exists() };
+    })
+  ).catch((err) => handleFirestoreError(err, OperationType.GET, 'catalog_seed_preflight'));
+
   const batch = writeBatch(db);
 
-  for (const p of SEED_PROGRAMS) {
-    batch.set(
-      doc(db, 'programs', p.id),
-      cleanObject({ ...p, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
-    );
+  for (const entry of existingFlags) {
+    if (entry.exists) {
+      batch.update(
+        entry.ref,
+        cleanObject({ ...entry.payload, updatedAt: serverTimestamp() })
+      );
+    } else {
+      batch.set(
+        entry.ref,
+        cleanObject({ ...entry.payload, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      );
+    }
   }
-  for (const c of SEED_COURSES) {
-    batch.set(
-      doc(db, 'courses', c.id),
-      cleanObject({ ...c, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
-    );
-  }
-  for (const l of SEED_LESSONS) {
-    batch.set(
-      doc(db, 'lessons', l.id),
-      cleanObject({ ...l, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
-    );
-  }
+
   for (const t of SEED_PUBLIC_TEACHERS) {
     batch.set(doc(db, 'public_teachers', t.id), cleanObject({ ...t }));
   }
@@ -202,17 +233,12 @@ export async function initializeAcademyCatalog(actorUid: string): Promise<{ coun
   for (const cert of SEED_CERTIFICATES) {
     batch.set(doc(db, 'public_certificates', cert.verificationCode), cleanObject({ ...cert }));
   }
-  for (const testi of SEED_TESTIMONIALS) {
-    batch.set(
-      doc(db, 'testimonials', testi.id),
-      cleanObject({ ...testi, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
-    );
-  }
 
+  const verifiedActorUid = auth.currentUser?.uid || actorUid;
   const logId = genId('log');
   batch.set(doc(db, 'audit_logs', logId), {
     id: logId,
-    actorUid,
+    actorUid: verifiedActorUid,
     action: 'catalog.seed',
     entityType: 'catalog',
     entityId: 'msa_v1',

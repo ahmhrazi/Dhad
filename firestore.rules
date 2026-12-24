@@ -234,6 +234,7 @@ service cloud.firestore {
             data.avatarUrl == ''
             || data.avatarUrl.matches('^https://.*')
             || data.avatarUrl.matches('^/src/assets/.*')
+            || data.avatarUrl.matches('^/assets/.*')
             || data.avatarUrl.matches('^data:image/(jpeg|png|webp);base64,.*')
           )
         ))
