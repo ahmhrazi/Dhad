@@ -20,6 +20,7 @@ import type {
 } from '@/src/types/academy';
 import { PortalShell, type PortalNavItem } from '@/src/components/layout/PortalShell';
 import { SandboxClassroomModal } from '@/src/components/classroom/SandboxClassroomModal';
+import { AttachmentPreview } from '@/src/components/ui/AttachmentPreview';
 import {
   Button,
   EmptyState,
@@ -509,6 +510,14 @@ export function TeacherPortal({
                       <div className="bg-academy-canvas border border-academy-border rounded-[12px] p-4 text-base font-arabic-content text-academy-navy">
                         {a.submissionText}
                       </div>
+                    )}
+                    {(a.attachmentAssetId || a.attachmentUrl) && (
+                      <AttachmentPreview
+                        assetId={a.attachmentAssetId}
+                        url={a.attachmentUrl}
+                        name={a.attachmentName}
+                        mimeType={a.attachmentMime}
+                      />
                     )}
                     {a.status === 'submitted' && (
                       <div>

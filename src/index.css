@@ -39,6 +39,8 @@
   /* Typography */
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
   --font-arabic: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Fraunces", "Amiri", Georgia, serif;
+  --font-arabic-display: "Amiri", "IBM Plex Sans Arabic", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Subtle Academic Elevation */
@@ -89,8 +91,79 @@
   unicode-bidi: isolate;
 }
 
+.font-display-editorial {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+html[dir="rtl"] .font-display-editorial {
+  font-family: var(--font-arabic-display);
+  letter-spacing: 0;
+}
+
+.font-arabic-display {
+  font-family: var(--font-arabic-display);
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Arched architectural editorial frame inspired by Andalusian geometry */
+.dhad-arch-frame {
+  border-radius: 999px 999px 28px 28px;
+}
+
+/* Seamless kinetic marquee (pauses on hover, compositor-only) */
+@keyframes dhad-marquee-ltr {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes dhad-marquee-rtl {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(50%);
+  }
+}
+
+.dhad-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: dhad-marquee-ltr 38s linear infinite;
+  will-change: transform;
+}
+
+html[dir="rtl"] .dhad-marquee-track {
+  animation-name: dhad-marquee-rtl;
+}
+
+.dhad-marquee-wrap:hover .dhad-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Soft subtle pulsing voice wave ring for active Arabic audio */
+@keyframes dhad-ripple {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.dhad-ripple {
+  animation: dhad-ripple 1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 /* Smooth fade/slide micro-transitions (compositor only) */

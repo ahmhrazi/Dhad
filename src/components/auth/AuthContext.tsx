@@ -10,6 +10,7 @@ import {
 import {
   createUserAccount,
   getUserAccount,
+  sendWelcomeEmail,
 } from '@/src/services/academyService';
 import type { UserAccount } from '@/src/types/academy';
 import { useI18n } from '@/src/i18n/I18nContext';
@@ -23,6 +24,7 @@ interface AuthContextValue {
   signIn: () => Promise<UserAccount | null>;
   signOut: () => Promise<void>;
   refreshAccount: () => Promise<UserAccount | null>;
+  ensureAccount: () => Promise<UserAccount | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -44,9 +46,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return inflight;
     }
 
+    const isTransientOffline = (err: unknown): boolean => {
+      const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+      return msg.includes('offline') || msg.includes('unavailable') || msg.includes('network');
+    };
+
+    const fetchExistingWithRetry = async () => {
+      try {
+        return await getUserAccount(uid);
+      } catch (err) {
+        if (!isTransientOffline(err)) throw err;
+        await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+        return getUserAccount(uid);
+      }
+    };
+
     const promise = (async (): Promise<UserAccount | null> => {
       try {
-        const existing = await getUserAccount(uid);
+        const existing = await fetchExistingWithRetry();
         if (existing) {
           setAccount(existing);
           return existing;
@@ -63,8 +80,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           interfaceLanguage: langRef.current,
         });
 
-        const created = await getUserAccount(uid);
+        const created = await fetchExistingWithRetry();
         setAccount(created);
+        if (created) {
+          void sendWelcomeEmail(created.displayName, created.interfaceLanguage);
+        }
         return created;
       } finally {
         inFlightRef.current.delete(uid);
@@ -114,6 +134,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return latest;
   }, []);
 
+  const ensureAccount = useCallback(async () => {
+    if (!auth.currentUser) return null;
+    if (account) return account;
+    return loadOrCreateAccount(auth.currentUser);
+  }, [account, loadOrCreateAccount]);
+
   const isBootstrappedAdmin =
     Boolean(user?.emailVerified) &&
     user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
@@ -136,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signOut,
         refreshAccount,
+        ensureAccount,
       }}
     >
       {children}

@@ -8,9 +8,10 @@ import {
   fetchEntitlements,
   fetchOrders,
   fetchStudentsForUser,
-  runSandboxCheckout,
+  promoteStudentToParentIfEligible,
   updateChildConsent,
 } from '@/src/services/academyService';
+import { CheckoutModal } from '@/src/components/billing/CheckoutModal';
 import { SEED_PLANS } from '@/src/data/seedCatalog';
 import {
   CEFR_LEVELS,
@@ -83,7 +84,6 @@ export function ParentPortal({
   const [saving, setSaving] = useState(false);
 
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
-  const [checkoutBusy, setCheckoutBusy] = useState(false);
 
   const displayPlans = plans.length > 0 ? plans : SEED_PLANS;
 
@@ -150,6 +150,9 @@ export function ParentPortal({
         learningGoal: parsed.data.learningGoal,
         consentStatus: 'granted',
       });
+      if (account.role === 'student') {
+        await promoteStudentToParentIfEligible(account.uid);
+      }
       setAddModalOpen(false);
       setChildName('');
       setSelectedChildId(newId);
@@ -170,25 +173,6 @@ export function ParentPortal({
       notify(`Consent status updated to ${next}.`, 'info');
     } catch {
       notify('Could not update consent.', 'error');
-    }
-  };
-
-  const handleBuyForChild = async () => {
-    if (!checkoutPlan) return;
-    setCheckoutBusy(true);
-    try {
-      const res = await runSandboxCheckout({
-        buyerUid: account.uid,
-        studentUid: account.uid,
-        plan: checkoutPlan,
-      });
-      setCheckoutPlan(null);
-      await loadData();
-      notify(`Sandbox enrollment activated (${res.transactionRef}).`, 'success');
-    } catch {
-      notify('Checkout failed.', 'error');
-    } finally {
-      setCheckoutBusy(false);
     }
   };
 
@@ -594,35 +578,15 @@ export function ParentPortal({
         </form>
       </Modal>
 
-      {/* Sandbox Checkout Modal */}
-      <Modal
+      {/* Shared Checkout Modal */}
+      <CheckoutModal
         open={checkoutPlan !== null}
+        plan={checkoutPlan}
+        account={account}
+        studentUid={account.uid}
         onClose={() => setCheckoutPlan(null)}
-        title="Parent Sandbox Checkout"
-      >
-        {checkoutPlan && (
-          <div className="space-y-4">
-            <Alert tone="warning">{t.sandboxNotice}</Alert>
-            <div className="font-semibold text-academy-navy">{checkoutPlan.nameEn}</div>
-            <div className="text-3xl font-mono tabular-nums font-semibold text-academy-emerald">
-              ${checkoutPlan.priceUsd} USD
-            </div>
-            <div className="pt-3 border-t border-academy-border flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setCheckoutPlan(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={checkoutBusy}
-                onClick={handleBuyForChild}
-              >
-                {checkoutBusy ? 'Confirming…' : 'Confirm Sandbox Payment'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+        onCompleted={loadData}
+      />
     </PortalShell>
   );
 }

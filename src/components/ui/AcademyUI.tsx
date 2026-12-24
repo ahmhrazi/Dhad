@@ -312,10 +312,12 @@ export function ArabicAudioButton({
   text,
   label,
   size = 'sm',
+  rate = 0.85,
 }: {
   text: string;
   label?: string;
   size?: 'sm' | 'md';
+  rate?: number;
 }) {
   const [speaking, setSpeaking] = useState(false);
 
@@ -324,7 +326,7 @@ export function ArabicAudioButton({
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'ar-SA';
-    utter.rate = 0.85;
+    utter.rate = rate;
     utter.onstart = () => setSpeaking(true);
     utter.onend = () => setSpeaking(false);
     utter.onerror = () => setSpeaking(false);

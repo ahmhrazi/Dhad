@@ -3,14 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { I18nProvider } from '@/src/i18n/I18nContext';
 import { AuthProvider, useAuth } from '@/src/components/auth/AuthContext';
+import { AuthModal, type AuthModalMode } from '@/src/components/auth/AuthModal';
 import { ToastProvider, useToast } from '@/src/components/ui/AcademyUI';
+import { OfflineIndicator } from '@/src/components/ui/PWAComponents';
+import { SeoHeadSync } from '@/src/components/seo/SeoHeadSync';
 import { DhadMascot } from '@/src/components/ui/DhadMascot';
 import { defaultPortalForRole } from '@/src/lib/permissions';
-import { fetchPublicCatalog } from '@/src/services/academyService';
+import { paymentProvider } from '@/src/lib/adapters';
+import { attachOrderPaymentDetails, fetchPublicCatalog } from '@/src/services/academyService';
 import type {
   CefrLevel,
   Course,
@@ -19,6 +23,7 @@ import type {
   PortalView,
   Program,
   PublicTeacher,
+  Testimonial,
 } from '@/src/types/academy';
 import { PublicLandingPage } from '@/src/pages/public/PublicLandingPage';
 import { PlacementTestPage } from '@/src/pages/public/PlacementTestPage';
@@ -30,18 +35,33 @@ import { AdminPortal } from '@/src/pages/portals/AdminPortal';
 import { FinancePortal } from '@/src/pages/portals/FinancePortal';
 
 function AcademyAppShell() {
-  const { authReady, user, account, isAdmin, isBootstrappedAdmin, signIn, signOut, refreshAccount } = useAuth();
+  const {
+    authReady,
+    user,
+    account,
+    isAdmin,
+    isBootstrappedAdmin,
+    signIn,
+    signOut,
+    refreshAccount,
+    ensureAccount,
+  } = useAuth();
   const { notify } = useToast();
 
   const [view, setView] = useState<PortalView>('public');
   const [recommendedLevel, setRecommendedLevel] = useState<CefrLevel | undefined>(undefined);
   const [preselectedPlan, setPreselectedPlan] = useState<Plan | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signup');
+  const [authModalPlan, setAuthModalPlan] = useState<Plan | null>(null);
+  const hasAutoRoutedRef = useRef(false);
 
   const [programs, setPrograms] = useState<Program[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [teachers, setTeachers] = useState<PublicTeacher[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
 
   const loadCatalog = useCallback(async () => {
     try {
@@ -51,6 +71,7 @@ function AcademyAppShell() {
       setLessons(data.lessons);
       setTeachers(data.teachers);
       setPlans(data.plans);
+      setTestimonials(data.testimonials);
     } catch (err) {
       console.warn('Public catalog fetch note:', err);
     }
@@ -60,80 +81,203 @@ function AcademyAppShell() {
     void loadCatalog();
   }, [loadCatalog]);
 
-  const handleSignIn = async () => {
-    try {
-      const acc = await signIn();
-      if (!acc) return;
-      const resolvedAdmin =
-        isBootstrappedAdmin ||
-        acc.email?.toLowerCase() === 'abumahdi.harazi@gmail.com' ||
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [view]);
+
+  const canOpenAdminFor = useCallback(
+    (acc: NonNullable<typeof account>) => {
+      if (isBootstrappedAdmin) return true;
+      if (
+        Boolean(user?.emailVerified) &&
+        user?.email?.toLowerCase() === 'abumahdi.harazi@gmail.com'
+      ) {
+        return true;
+      }
+      return (
         acc.role === 'super_admin' ||
         acc.role === 'admin' ||
         acc.role === 'academic_manager' ||
-        acc.role === 'academic_supervisor';
-      if (resolvedAdmin) {
+        acc.role === 'academic_supervisor' ||
+        acc.role === 'content_manager' ||
+        acc.role === 'support_agent'
+      );
+    },
+    [isBootstrappedAdmin, user?.email, user?.emailVerified]
+  );
+
+  const routeForAccount = useCallback(
+    (acc: NonNullable<typeof account>) => {
+      if (canOpenAdminFor(acc)) {
         setView('admin');
-      } else if (!acc.onboardingCompleted && acc.role === 'student') {
+        return;
+      }
+      if (!acc.onboardingCompleted && acc.role === 'student') {
         setView('onboarding');
+        return;
+      }
+      setView(defaultPortalForRole(acc.role));
+    },
+    [canOpenAdminFor]
+  );
+
+  // Automatically redirect signed-in users to their dashboard once on initial load,
+  // while still letting them visit Home explicitly via onGoHome.
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      hasAutoRoutedRef.current = false;
+      return;
+    }
+    if (!account || hasAutoRoutedRef.current) return;
+    hasAutoRoutedRef.current = true;
+    if (view === 'public') {
+      routeForAccount(account);
+    }
+  }, [authReady, user, account, view, routeForAccount]);
+
+  // Verify online payment gateway redirect return parameters once signed in
+  const handledPaymentReturnRef = useRef(false);
+  useEffect(() => {
+    if (!authReady || !user || !account || handledPaymentReturnRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentState = params.get('payment');
+    const orderId = params.get('orderId');
+    const sessionId = params.get('session_id');
+    if (!paymentState) return;
+    handledPaymentReturnRef.current = true;
+
+    const cleanUrl = () => {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    };
+
+    if (paymentState === 'cancelled') {
+      cleanUrl();
+      notify('تم إلغاء عملية الدفع. لم يتم خصم أي مبلغ.', 'info');
+      return;
+    }
+
+    if (paymentState === 'success' && orderId && sessionId) {
+      void (async () => {
+        try {
+          const token = await user.getIdToken();
+          const verified = await paymentProvider.verifyOnlineSession({
+            idToken: token,
+            orderId,
+            sessionId,
+          });
+          if (verified.verified && verified.paymentRef) {
+            await attachOrderPaymentDetails(orderId, { paymentRef: verified.paymentRef }).catch(
+              () => undefined
+            );
+            notify(
+              `تم التحقق من عملية الدفع (${verified.paymentRef}). جارٍ اعتماد وتفعيل الاشتراك.`,
+              'success'
+            );
+          } else {
+            notify('تمت العودة من صفحة الدفع، وطلبك قيد المراجعة.', 'info');
+          }
+        } catch {
+          notify('تعذر التحقق التلقائي من جلسة الدفع. يمكنك المتابعة مع فريق المالية.', 'warning');
+        } finally {
+          cleanUrl();
+        }
+      })();
+    } else {
+      cleanUrl();
+    }
+  }, [authReady, user, account, notify]);
+
+  const openAuthModal = (mode: AuthModalMode, plan: Plan | null = null) => {
+    setAuthModalMode(mode);
+    setAuthModalPlan(plan);
+    setAuthModalOpen(true);
+  };
+
+  const handleContinueWithGoogle = async (): Promise<string | null> => {
+    try {
+      const acc = await signIn();
+      if (!acc) return 'Could not load your account profile. Please try again.';
+      hasAutoRoutedRef.current = true;
+      setAuthModalOpen(false);
+      const pendingPlan = authModalPlan;
+      setAuthModalPlan(null);
+
+      if (pendingPlan) {
+        setPreselectedPlan(pendingPlan);
+        setView(acc.role === 'parent' ? 'parent' : 'student');
       } else {
-        setView(defaultPortalForRole(acc.role));
+        routeForAccount(acc);
       }
       notify(`Signed in as ${acc.displayName}`, 'success');
+      return null;
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        notify('Sign-in popup was closed before completing.', 'info');
-        return;
+        return 'تم إغلاق نافذة تسجيل الدخول قبل إكمالها. اضغط مرة أخرى للمتابعة.';
       }
       console.error('Sign in failed:', err);
-      notify('Sign-in failed. Please try again.', 'error');
+      return 'تعذر تسجيل الدخول الآن. يرجى التأكد من السماح بالنوافذ المنبثقة والمحاولة مجدداً.';
     }
   };
 
+  const handleSignIn = () => openAuthModal('signin');
+  const handleSignUp = () => openAuthModal('signup');
+
   const handleSignOut = async () => {
+    hasAutoRoutedRef.current = false;
     setView('public');
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
     await signOut();
     notify('Signed out safely.', 'info');
   };
 
-  const handleOpenPortal = () => {
-    if (!account || !user) {
-      void handleSignIn();
+  const handleOpenPortal = async () => {
+    if (!user) {
+      openAuthModal('signin');
       return;
     }
-    if (isAdmin || isBootstrappedAdmin) {
-      setView('admin');
-      return;
-    }
-    if (!account.onboardingCompleted && account.role === 'student') {
-      setView('onboarding');
-      return;
-    }
-    setView(defaultPortalForRole(account.role));
-  };
-
-  const handleOpenAdmin = () => {
-    if (user && account && (isAdmin || isBootstrappedAdmin)) {
-      setView('admin');
+    try {
+      const resolved = account ?? (await ensureAccount());
+      if (!resolved) {
+        notify('تعذر تحميل بيانات حسابك. يرجى تسجيل الخروج والدخول مجدداً.', 'error');
+        return;
+      }
+      hasAutoRoutedRef.current = true;
+      routeForAccount(resolved);
+    } catch (err) {
+      console.error('Open portal failed:', err);
+      notify('تعذر فتح البوابة حالياً. تحقق من اتصال الإنترنت أو صلاحيات الحساب.', 'error');
     }
   };
 
-  const handleSelectPlan = async (plan: Plan) => {
+  const handleOpenAdmin = async () => {
+    if (!user) {
+      openAuthModal('signin');
+      return;
+    }
+    try {
+      const resolved = account ?? (await ensureAccount());
+      if (!resolved) {
+        notify('تعذر تحميل حساب الإدارة. يرجى تسجيل الخروج والدخول مجدداً.', 'error');
+        return;
+      }
+      hasAutoRoutedRef.current = true;
+      if (canOpenAdminFor(resolved)) {
+        setView('admin');
+      } else {
+        routeForAccount(resolved);
+      }
+    } catch (err) {
+      console.error('Open admin failed:', err);
+      notify('تعذر فتح لوحة التحكم حالياً. يرجى المحاولة مرة أخرى.', 'error');
+    }
+  };
+
+  const handleSelectPlan = (plan: Plan) => {
     setPreselectedPlan(plan);
     if (!account || !user) {
-      try {
-        const acc = await signIn();
-        if (!acc) return;
-        setView(acc.role === 'parent' ? 'parent' : 'student');
-      } catch (err) {
-        const code = (err as { code?: string })?.code;
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-          notify('Sign-in popup was closed before completing.', 'info');
-          return;
-        }
-        console.error('Sign in failed:', err);
-        notify('Sign-in failed. Please try again.', 'error');
-      }
+      openAuthModal('signup', plan);
       return;
     }
     setView(account.role === 'parent' ? 'parent' : 'student');
@@ -158,126 +302,175 @@ function AcademyAppShell() {
 
   if (view === 'placement') {
     return (
-      <PlacementTestPage
-        userUid={account?.uid ?? null}
-        onBack={() => setView(account ? defaultPortalForRole(account.role) : 'public')}
-        onComplete={(lvl) => {
-          setRecommendedLevel(lvl);
-          setView(account?.onboardingCompleted ? 'student' : 'onboarding');
-        }}
-        onSignInPrompt={handleSignIn}
-      />
+      <>
+        <SeoHeadSync view={view} />
+        <PlacementTestPage
+          userUid={account?.uid ?? null}
+          onBack={() => setView('public')}
+          onComplete={(lvl) => {
+            setRecommendedLevel(lvl);
+            if (isAdmin || isBootstrappedAdmin) {
+              setView('admin');
+            } else {
+              setView(account?.onboardingCompleted ? 'student' : 'onboarding');
+            }
+          }}
+          onSignInPrompt={handleSignIn}
+        />
+        <AuthModal
+          open={authModalOpen}
+          mode={authModalMode}
+          selectedPlan={authModalPlan}
+          onModeChange={setAuthModalMode}
+          onClose={() => setAuthModalOpen(false)}
+          onContinueWithGoogle={handleContinueWithGoogle}
+        />
+      </>
     );
   }
 
   if (view === 'onboarding' && user && account) {
     return (
-      <OnboardingPage
-        account={account}
-        initialLevel={recommendedLevel}
-        onFinished={async (nextPortal) => {
-          await refreshAccount();
-          setView(nextPortal);
-        }}
-      />
+      <>
+        <SeoHeadSync view={view} />
+        <OnboardingPage
+          account={account}
+          initialLevel={recommendedLevel}
+          onFinished={async (nextPortal) => {
+            await refreshAccount();
+            setView(nextPortal);
+          }}
+        />
+      </>
     );
   }
 
   if (user && account && view === 'student') {
     return (
-      <StudentPortal
-        account={account}
-        programs={programs}
-        courses={courses}
-        lessons={lessons}
-        teachers={teachers}
-        plans={plans}
-        isAdmin={isAdmin}
-        activePortal={view}
-        onSwitchPortal={handleSwitchPortal}
-        onGoHome={() => setView('public')}
-        onSignOut={handleSignOut}
-        onStartPlacement={() => setView('placement')}
-        preselectedPlan={preselectedPlan}
-        onClearPreselectedPlan={() => setPreselectedPlan(null)}
-      />
+      <>
+        <SeoHeadSync view={view} />
+        <StudentPortal
+          account={account}
+          programs={programs}
+          courses={courses}
+          lessons={lessons}
+          teachers={teachers}
+          plans={plans}
+          isAdmin={isAdmin}
+          activePortal={view}
+          onSwitchPortal={handleSwitchPortal}
+          onGoHome={() => setView('public')}
+          onSignOut={handleSignOut}
+          onStartPlacement={() => setView('placement')}
+          preselectedPlan={preselectedPlan}
+          onClearPreselectedPlan={() => setPreselectedPlan(null)}
+        />
+      </>
     );
   }
 
   if (user && account && view === 'parent') {
     return (
-      <ParentPortal
-        account={account}
-        plans={plans}
-        isAdmin={isAdmin}
-        activePortal={view}
-        onSwitchPortal={handleSwitchPortal}
-        onGoHome={() => setView('public')}
-        onSignOut={handleSignOut}
-      />
+      <>
+        <SeoHeadSync view={view} />
+        <ParentPortal
+          account={account}
+          plans={plans}
+          isAdmin={isAdmin}
+          activePortal={view}
+          onSwitchPortal={handleSwitchPortal}
+          onGoHome={() => setView('public')}
+          onSignOut={handleSignOut}
+        />
+      </>
     );
   }
 
   if (user && account && view === 'teacher') {
     return (
-      <TeacherPortal
-        account={account}
-        isAdmin={isAdmin}
-        activePortal={view}
-        onSwitchPortal={handleSwitchPortal}
-        onGoHome={() => setView('public')}
-        onSignOut={handleSignOut}
-      />
+      <>
+        <SeoHeadSync view={view} />
+        <TeacherPortal
+          account={account}
+          isAdmin={isAdmin}
+          activePortal={view}
+          onSwitchPortal={handleSwitchPortal}
+          onGoHome={() => setView('public')}
+          onSignOut={handleSignOut}
+        />
+      </>
     );
   }
 
-  if (user && account && view === 'admin' && isAdmin) {
+  if (user && account && view === 'admin' && canOpenAdminFor(account)) {
     return (
-      <AdminPortal
-        account={account}
-        programs={programs}
-        courses={courses}
-        lessons={lessons}
-        teachers={teachers}
-        plans={plans}
-        onRefreshCatalog={loadCatalog}
-        activePortal={view}
-        onSwitchPortal={handleSwitchPortal}
-        onGoHome={() => setView('public')}
-        onSignOut={handleSignOut}
-      />
+      <>
+        <SeoHeadSync view={view} />
+        <AdminPortal
+          account={account}
+          isBootstrappedAdmin={isBootstrappedAdmin}
+          programs={programs}
+          courses={courses}
+          lessons={lessons}
+          teachers={teachers}
+          plans={plans}
+          onRefreshCatalog={loadCatalog}
+          activePortal={view}
+          onSwitchPortal={handleSwitchPortal}
+          onGoHome={() => setView('public')}
+          onSignOut={handleSignOut}
+        />
+      </>
     );
   }
 
   if (user && account && view === 'finance') {
     return (
-      <FinancePortal
-        account={account}
-        plans={plans}
-        isAdmin={isAdmin}
-        activePortal={view}
-        onSwitchPortal={handleSwitchPortal}
-        onGoHome={() => setView('public')}
-        onSignOut={handleSignOut}
-      />
+      <>
+        <SeoHeadSync view={view} />
+        <FinancePortal
+          account={account}
+          plans={plans}
+          isAdmin={isAdmin}
+          activePortal={view}
+          onSwitchPortal={handleSwitchPortal}
+          onGoHome={() => setView('public')}
+          onSignOut={handleSignOut}
+        />
+      </>
     );
   }
 
   return (
-    <PublicLandingPage
-      programs={programs}
-      courses={courses}
-      lessons={lessons}
-      teachers={teachers}
-      plans={plans}
-      isAuthenticated={Boolean(account)}
-      isAdmin={isAdmin}
-      onSignIn={handleSignIn}
-      onOpenPortal={handleOpenPortal}
-      onOpenAdmin={handleOpenAdmin}
-      onStartPlacement={() => setView('placement')}
-      onSelectPlan={handleSelectPlan}
-    />
+    <>
+      <SeoHeadSync view={view} />
+      <PublicLandingPage
+        programs={programs}
+        courses={courses}
+        lessons={lessons}
+        teachers={teachers}
+        plans={plans}
+        testimonials={testimonials}
+        isAuthenticated={Boolean(user)}
+        isAdmin={isAdmin}
+        userEmail={user?.email ?? undefined}
+        onSignIn={handleSignIn}
+        onSignUp={handleSignUp}
+        onSignOut={handleSignOut}
+        onOpenPortal={() => { void handleOpenPortal(); }}
+        onOpenAdmin={() => { void handleOpenAdmin(); }}
+        onStartPlacement={() => setView('placement')}
+        onSelectPlan={handleSelectPlan}
+      />
+      <AuthModal
+        open={authModalOpen}
+        mode={authModalMode}
+        selectedPlan={authModalPlan}
+        onModeChange={setAuthModalMode}
+        onClose={() => setAuthModalOpen(false)}
+        onContinueWithGoogle={handleContinueWithGoogle}
+      />
+    </>
   );
 }
 
@@ -288,6 +481,7 @@ export default function App() {
         <ToastProvider>
           <AuthProvider>
             <AcademyAppShell />
+            <OfflineIndicator />
           </AuthProvider>
         </ToastProvider>
       </I18nProvider>

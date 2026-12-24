@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   NotebookPen,
+  PenLine,
   RotateCcw,
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
@@ -14,6 +15,7 @@ import { getActivitiesForLesson, SEED_VOCABULARY } from '@/src/data/seedCatalog'
 import type { Lesson, LessonActivity } from '@/src/types/academy';
 import { ArabicAudioButton, Button, ProgressBar } from '@/src/components/ui/AcademyUI';
 import { Alert, Card, Tabs, Textarea } from '@/src/components/ui/FormPrimitives';
+import { ArabicTracingCanvas } from '@/src/components/public/ArabicTracingCanvas';
 
 interface LessonPlayerProps {
   lesson: Lesson;
@@ -53,6 +55,45 @@ export function LessonPlayer({
 
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesText, setNotesText] = useState('');
+  const [audioRate, setAudioRate] = useState<number>(0.85);
+  const [tracingOpen, setTracingOpen] = useState<boolean>(
+    isChildMode || lesson.levelCode === 'Pre-A1' || lesson.levelCode === 'A1'
+  );
+
+  // Build traceable targets (unique letters from lesson passage + short vocab words)
+  const traceTargets = useMemo(() => {
+    const lettersSeen = new Set<string>();
+    const raw = (lesson.arabicPassage || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+    for (const ch of raw) {
+      if (/[\u0621-\u064A]/.test(ch)) {
+        lettersSeen.add(ch);
+        if (lettersSeen.size >= 8) break;
+      }
+    }
+    const items = Array.from(lettersSeen).map((ltr) => ({
+      id: `ltr_${ltr}`,
+      label: ltr,
+      text: ltr,
+    }));
+    vocab.slice(0, 3).forEach((card) => {
+      const firstWord = card.arabic.split(/\s+/)[0];
+      if (firstWord) {
+        items.push({ id: `voc_${card.id}`, label: firstWord, text: firstWord });
+      }
+    });
+    if (items.length === 0) {
+      return [
+        { id: 'ltr_dad', label: 'ض', text: 'ض' },
+        { id: 'ltr_alif', label: 'أ', text: 'أ' },
+        { id: 'ltr_ba', label: 'ب', text: 'ب' },
+      ];
+    }
+    return items;
+  }, [lesson.arabicPassage, vocab]);
+
+  const [selectedTraceTarget, setSelectedTraceTarget] = useState<string>(
+    traceTargets[0]?.text || 'ض'
+  );
 
   // Reset interactive state & load lesson-scoped local notes when lesson changes
   useEffect(() => {
@@ -63,12 +104,14 @@ export function LessonPlayer({
     setMatchSelections({});
     setSubmitted(false);
     setFinalScore(null);
+    setSelectedTraceTarget(traceTargets[0]?.text || 'ض');
+    setTracingOpen(isChildMode || lesson.levelCode === 'Pre-A1' || lesson.levelCode === 'A1');
     try {
       setNotesText(localStorage.getItem(`gaa_note_${lesson.id}`) || '');
     } catch {
       setNotesText('');
     }
-  }, [lesson.id]);
+  }, [lesson.id, lesson.levelCode, isChildMode, traceTargets]);
 
   const handleNotesChange = (value: string) => {
     setNotesText(value);
@@ -229,12 +272,41 @@ export function LessonPlayer({
                 </p>
               )}
               {lesson.arabicPassage && (
-                <div>
+                <div className="flex flex-wrap items-center gap-3">
                   <ArabicAudioButton
                     text={lesson.arabicPassage}
+                    rate={audioRate}
                     size="md"
                     label={lang === 'ar' ? 'استمع إلى النص العربي' : 'Listen to Arabic Passage'}
                   />
+                  <div
+                    role="group"
+                    aria-label={lang === 'ar' ? 'سرعة القراءة' : 'Reading speed'}
+                    className="inline-flex items-center rounded-full bg-academy-surface border border-academy-border p-0.5 text-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAudioRate(0.55)}
+                      className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer ${
+                        audioRate < 0.7
+                          ? 'bg-academy-navy text-white font-semibold'
+                          : 'text-academy-subtle hover:text-academy-navy'
+                      }`}
+                    >
+                      {lang === 'ar' ? 'بطيء' : 'Slow'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAudioRate(0.85)}
+                      className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer ${
+                        audioRate >= 0.7
+                          ? 'bg-academy-navy text-white font-semibold'
+                          : 'text-academy-subtle hover:text-academy-navy'
+                      }`}
+                    >
+                      {lang === 'ar' ? 'عادي' : 'Normal'}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -246,6 +318,64 @@ export function LessonPlayer({
               <p className="text-sm sm:text-[15px] text-academy-muted leading-relaxed">
                 {lesson.englishExplanation}
               </p>
+            </div>
+
+            {/* Interactive Letter & Word Tracing Practice Inside Lesson */}
+            <div className="border border-academy-border rounded-[18px] bg-[#F6F1E6]/65 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={tracingOpen}
+                onClick={() => setTracingOpen((v) => !v)}
+                className="w-full px-5 py-4 flex items-center justify-between gap-3 text-start hover:bg-[#F6F1E6] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-academy-navy">
+                  <PenLine className="w-4 h-4 text-academy-emerald shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'تدرّب على رسم حروف وكلمات الدرس باليد'
+                      : 'Interactive Handwriting & Tracing Practice'}
+                  </span>
+                </div>
+                {tracingOpen ? (
+                  <ChevronUp className="w-4 h-4 text-academy-subtle shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-academy-subtle shrink-0" />
+                )}
+              </button>
+
+              {tracingOpen && (
+                <div className="px-5 pb-5 pt-2 border-t border-academy-border space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-2">
+                      {traceTargets.map((item) => {
+                        const isPicked = selectedTraceTarget === item.text;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedTraceTarget(item.text)}
+                            className={`px-3.5 py-1.5 rounded-full font-arabic-display text-lg transition-colors cursor-pointer ${
+                              isPicked
+                                ? 'bg-academy-navy text-white shadow-sm'
+                                : 'bg-academy-surface border border-academy-border text-academy-navy hover:border-academy-emerald'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <ArabicAudioButton
+                      text={selectedTraceTarget}
+                      rate={audioRate}
+                      label={lang === 'ar' ? 'نطق الحرف/الكلمة' : 'Hear target'}
+                    />
+                  </div>
+
+                  <ArabicTracingCanvas letter={selectedTraceTarget} accentHex="#138572" />
+                </div>
+              )}
             </div>
 
             {vocab.length > 0 && (
@@ -263,7 +393,7 @@ export function LessonPlayer({
                         <span className="font-arabic-content text-2xl font-semibold text-academy-navy">
                           {card.arabic}
                         </span>
-                        <ArabicAudioButton text={card.arabic} label="" />
+                        <ArabicAudioButton text={card.arabic} rate={audioRate} label="" />
                       </div>
                       <div className="text-xs text-academy-subtle italic">
                         {card.transliteration}

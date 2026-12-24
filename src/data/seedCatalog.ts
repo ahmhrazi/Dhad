@@ -7,26 +7,40 @@ import type {
   Program,
   PublicCertificate,
   PublicTeacher,
+  Testimonial,
   VocabularyCard,
 } from '@/src/types/academy';
 
 import fennecHeroScene from '@/src/assets/images/fennec_hero_scene_1797887348898.jpg';
 import fennecKidsLearning from '@/src/assets/images/fennec_kids_learning_1797887349201.jpg';
 import fennecCelebrate from '@/src/assets/images/fennec_celebrate_1797887348042.jpg';
+import dhadEditorialAtelier from '@/src/assets/images/dhad_editorial_atelier_1798138260679.jpg';
+import dhadHeritageArch from '@/src/assets/images/dhad_heritage_arch_stage_1798138259831.jpg';
+import adultsMsaImg from '@/src/assets/images/adults_msa_program_1797878303857.jpg';
+import classroomPreviewImg from '@/src/assets/images/live_classroom_preview_1797878304728.jpg';
+import leadTeacherImg from '@/src/assets/images/teacher_portrait_lead_1797878304864.jpg';
+import kidsTeacherImg from '@/src/assets/images/teacher_portrait_kids_1797883013122.jpg';
+import academicTeacherImg from '@/src/assets/images/teacher_portrait_academic_1797883013933.jpg';
+import previewGreetingsImg from '@/src/assets/images/lesson_preview_greetings_1797883014150.jpg';
+import previewReadingImg from '@/src/assets/images/lesson_preview_reading_1797883014674.jpg';
+import previewKidsImg from '@/src/assets/images/lesson_preview_kids_letters_1797883015449.jpg';
+import studyBannerImg from '@/src/assets/images/student_study_banner_1797883016451.jpg';
 
 export const ACADEMY_IMAGES = {
   hero: fennecHeroScene,
   kids: fennecKidsLearning,
   celebrate: fennecCelebrate,
-  adults: '/src/assets/images/adults_msa_program_1797878303857.jpg',
-  classroom: '/src/assets/images/live_classroom_preview_1797878304728.jpg',
-  leadTeacher: '/src/assets/images/teacher_portrait_lead_1797878304864.jpg',
-  kidsTeacher: '/src/assets/images/teacher_portrait_kids_1797883013122.jpg',
-  academicTeacher: '/src/assets/images/teacher_portrait_academic_1797883013933.jpg',
-  previewGreetings: '/src/assets/images/lesson_preview_greetings_1797883014150.jpg',
-  previewReading: '/src/assets/images/lesson_preview_reading_1797883014674.jpg',
-  previewKids: '/src/assets/images/lesson_preview_kids_letters_1797883015449.jpg',
-  studyBanner: '/src/assets/images/student_study_banner_1797883016451.jpg',
+  atelier: dhadEditorialAtelier,
+  heritageArch: dhadHeritageArch,
+  adults: adultsMsaImg,
+  classroom: classroomPreviewImg,
+  leadTeacher: leadTeacherImg,
+  kidsTeacher: kidsTeacherImg,
+  academicTeacher: academicTeacherImg,
+  previewGreetings: previewGreetingsImg,
+  previewReading: previewReadingImg,
+  previewKids: previewKidsImg,
+  studyBanner: studyBannerImg,
 };
 
 export function getTeacherAvatarFallback(teacher: { id?: string; displayName?: string; avatarUrl?: string }): string | undefined {
@@ -715,6 +729,51 @@ export const ACADEMY_FAQS = [
     aEn: 'No. Payment checkout and live virtual classrooms operate behind isolated Sandbox Adapters so every enrollment, entitlement, booking, and attendance workflow can be verified safely before connecting production vendors.',
     qAr: 'هل تتم عمليات دفع حقيقية أو مكالمات فيديو خارجية حالياً؟',
     aAr: 'لا. تعمل بوابة الدفع والفصول الافتراضية خلف محولات تجريبية معزولة للتحقق الآمن من جميع المسارات قبل ربط المزودين النهائيين.',
+  },
+];
+
+export const SEED_TESTIMONIALS: Omit<Testimonial, 'createdAt' | 'updatedAt'>[] = [
+  {
+    id: 'testi_umm_omar',
+    authorName: 'Umm Omar',
+    roleEn: 'Parent of 9-Year-Old Learner · London',
+    roleAr: 'والدة طالب (٩ سنوات) · لندن',
+    quoteEn:
+      'Within four months my son moved from recognizing disconnected letters to reading full vowelized Arabic stories aloud with confidence. Having parent reports after every live class gives our family complete peace of mind.',
+    quoteAr:
+      'خلال أربعة أشهر انتقل ابني من تمييز الحروف المتفرقة إلى قراءة القصص العربية المشكولة بصوت واثق. كما تمنحنا تقارير الحصص المباشرة متابعة واضحة ومطمئنة أسبوعاً بعد أسبوع.',
+    location: 'London, UK',
+    rating: 5,
+    featured: true,
+    status: 'published',
+  },
+  {
+    id: 'testi_dr_lina',
+    authorName: 'Dr. Lina Al-Mansour',
+    roleEn: 'B2 Adult Track Learner · Toronto',
+    roleAr: 'متعلمة في مسار البالغين B2 · تورونتو',
+    quoteEn:
+      'Most platforms jump between dialects without structure. Dhad treats Modern Standard Arabic like a serious academic discipline—with versioned syllabi, thoughtful human corrections, and clear English explanations.',
+    quoteAr:
+      'تخلط معظم التطبيقات بين العاميات بلا منهجية واضحة. أمّا منصة ضَاد فتتعامل مع الفصحى كمسار أكاديمي رصين، بمناهج متدرجة وتصحيح شخصي من المعلم وشرح إنجليزي سلس.',
+    location: 'Toronto, Canada',
+    rating: 5,
+    featured: false,
+    status: 'published',
+  },
+  {
+    id: 'testi_yusuf_family',
+    authorName: 'Yusuf & Sarah K.',
+    roleEn: 'Family Plan Subscribers · Kuala Lumpur',
+    roleAr: 'مشتركا باقة العائلة · كوالالمبور',
+    quoteEn:
+      'Our two daughters practice tracing letters on the tablet while the mascot celebrates each attempt, and we never have to worry about ads or random social chats inside their portal.',
+    quoteAr:
+      'تتدرب ابنتانا على كتابة الحروف باللمس في بيئة هادئة وآمنة خالية تماماً من الإعلانات أو الدردشات المفتوحة، مع إشراف مباشر من المعلمة وتزامن رائع مع توقيتنا المحلي.',
+    location: 'Kuala Lumpur, Malaysia',
+    rating: 5,
+    featured: false,
+    status: 'published',
   },
 ];
 

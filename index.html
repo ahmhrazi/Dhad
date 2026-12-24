@@ -3,27 +3,118 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#14243A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ضَاد | Dhad" />
     <title>Dhad — Arabic Made Effortless | ضَاد</title>
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314243A'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='36' fill='%23FFFFFF'%3E%D8%B6%3C/text%3E%3Ccircle cx='39' cy='15' r='4' fill='%23B68D40'/%3E%3C/svg%3E"
-    />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta
       name="description"
-      content="Dhad (ضَاد) — Arabic Made Effortless. Global academy for Modern Standard Arabic for children and adults with structured CEFR curricula, interactive drills, live classes, and progress tracking."
+      content="Master Modern Standard Arabic with Dhad (ضَاد). Structured CEFR courses, live classes, interactive speech & tracing for kids and adults."
     />
+    <meta
+      name="keywords"
+      content="Dhad, ضاد, Arabic academy, learn Modern Standard Arabic online, CEFR Arabic, Arabic for kids, Arabic handwriting tracing, الفصحى"
+    />
+    <meta name="robots" content="index, follow" />
+
+    <!-- OpenGraph Social Cards -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Dhad — ضَاد" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ar_AR" />
     <meta property="og:title" content="Dhad — Arabic Made Effortless | ضَاد" />
     <meta
       property="og:description"
-      content="Learn Modern Standard Arabic effortlessly through structured self-paced programs, interactive exercises, and live 1-to-1 and group classes with certified teachers."
+      content="Master Modern Standard Arabic with Dhad (ضَاد). Structured CEFR courses, live classes, interactive speech & tracing for kids and adults."
     />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Dhad (ضَاد) — Global Modern Standard Arabic Academy for Kids & Families"
+    />
+
+    <!-- Twitter / X Social Cards -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Dhad — Arabic Made Effortless | ضَاد" />
+    <meta
+      name="twitter:description"
+      content="Master Modern Standard Arabic with Dhad (ضَاد). Structured CEFR courses, live classes, interactive speech & tracing for kids and adults."
+    />
+    <meta name="twitter:image" content="/og-cover.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Dhad (ضَاد) — Global Modern Standard Arabic Academy for Kids & Families"
+    />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "EducationalOrganization",
+            "name": "Dhad — ضَاد",
+            "alternateName": "Dhad Global Arabic Academy",
+            "description": "Global online academy for Modern Standard Arabic across CEFR Pre-A1 to C2 for children and adults, featuring parent-linked safety, interactive handwriting tracing, speech drills, and certified live classes.",
+            "email": "abumahdi.harazi@gmail.com",
+            "logo": "/pwa-512x512.png"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Dhad — Arabic Made Effortless",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "All",
+            "inLanguage": ["en", "ar"],
+            "description": "Interactive Modern Standard Arabic academy platform with CEFR placement testing, handwriting canvas, audio pronunciation, live classrooms, and parent progress dashboards.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "description": "Free diagnostic CEFR Arabic placement test and lesson previews"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Which variety of Arabic does Dhad Academy teach?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Dhad teaches Modern Standard Arabic (MSA / Fusha) for both Kids and Adults across CEFR levels Pre-A1 to C2 with structured, versioned syllabi."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What language do teachers use for explanations?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Certified educators explain grammar, instructions, and feedback clearly in English while focusing reading, listening, and live practice on Modern Standard Arabic."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How are children kept safe on the Dhad platform?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Child profiles require a linked parent account with explicit consent controls, hide all billing and payment screens from the child portal, and share teacher lesson reports directly with parents."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>

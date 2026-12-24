@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#14243A"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="13" stroke="#E5A024" stroke-opacity="0.35" stroke-width="1.2"/>
+  <text x="32" y="45" text-anchor="middle" font-family="Georgia, 'Amiri', serif" font-weight="700" font-size="38" fill="#FFFFFF">ض</text>
+  <circle cx="40" cy="14" r="3.6" fill="#E5A024"/>
+</svg>

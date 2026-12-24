@@ -138,7 +138,7 @@
         "languages": { "type": "array" },
         "ageGroups": { "type": "array" },
         "levels": { "type": "array" },
-        "avatarUrl": { "type": "string", "maxLength": 300 },
+        "avatarUrl": { "type": "string", "maxLength": 95000 },
         "status": { "type": "string", "enum": ["active", "inactive"] }
       },
       "required": ["id", "displayName", "titleEn", "titleAr", "status"]
@@ -193,6 +193,10 @@
         "dueAt": { "type": "string", "maxLength": 40 },
         "status": { "type": "string", "enum": ["assigned", "submitted", "graded"] },
         "submissionText": { "type": "string", "maxLength": 3000 },
+        "attachmentAssetId": { "type": "string", "maxLength": 128 },
+        "attachmentUrl": { "type": "string", "maxLength": 600 },
+        "attachmentName": { "type": "string", "maxLength": 120 },
+        "attachmentMime": { "type": "string", "maxLength": 80 },
         "grade": { "type": "number" },
         "teacherFeedback": { "type": "string", "maxLength": 1500 },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -265,7 +269,16 @@
         "totalUsd": { "type": "number" },
         "couponCode": { "type": "string", "maxLength": 40 },
         "currency": { "type": "string", "maxLength": 10 },
-        "provider": { "type": "string", "enum": ["sandbox_adapter"] },
+        "provider": { "type": "string", "enum": ["sandbox_adapter", "stripe", "moyasar", "tap", "paypal", "bank_transfer"] },
+        "paymentMethod": { "type": "string", "enum": ["online_card", "bank_transfer", "sandbox"] },
+        "buyerEmail": { "type": "string", "maxLength": 160 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "paymentRef": { "type": "string", "maxLength": 120 },
+        "receiptAssetId": { "type": "string", "maxLength": 128 },
+        "receiptName": { "type": "string", "maxLength": 120 },
+        "receiptMime": { "type": "string", "maxLength": 80 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "gatewayVerified": { "type": "boolean" },
         "idempotencyKey": { "type": "string", "maxLength": 100 },
         "status": { "type": "string", "enum": ["pending", "paid", "refunded", "cancelled"] },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -367,6 +380,89 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "requesterUid", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "RoleRequest": {
+      "title": "Staff or Teacher Role Request",
+      "description": "Application submitted by a verified user requesting promotion to teacher or academy staff role.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterUid": { "type": "string", "maxLength": 128 },
+        "requesterEmail": { "type": "string", "maxLength": 160 },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["teacher", "academic_manager", "academic_supervisor", "content_manager", "support_agent", "finance_manager"]
+        },
+        "qualification": { "type": "string", "maxLength": 200 },
+        "experienceYears": { "type": "number" },
+        "languages": { "type": "string", "maxLength": 200 },
+        "bio": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requesterUid", "requesterEmail", "requesterName", "requestedRole", "status", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "Media Asset",
+      "description": "Compressed assignment attachment (image, small audio, or PDF) stored persistently in Firestore without paid external storage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "teacherUid": { "type": "string", "maxLength": 128 },
+        "assignmentId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["assignment_attachment", "payment_receipt"] },
+        "fileName": { "type": "string", "maxLength": 120 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "sizeBytes": { "type": "number" },
+        "dataUrl": { "type": "string", "maxLength": 960000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "kind", "fileName", "mimeType", "sizeBytes", "dataUrl", "createdAt"]
+    },
+    "PaymentSettings": {
+      "title": "Payment Settings",
+      "description": "Public-safe bank/wallet transfer instructions and gateway mode flags managed by finance admins (no API secrets stored).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["default"] },
+        "bankTransferEnabled": { "type": "boolean" },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "accountHolder": { "type": "string", "maxLength": 120 },
+        "ibanOrAccount": { "type": "string", "maxLength": 80 },
+        "walletNote": { "type": "string", "maxLength": 300 },
+        "onlineEnabled": { "type": "boolean" },
+        "onlineGatewayLabel": { "type": "string", "enum": ["tbd", "stripe", "moyasar", "tap", "paypal"] },
+        "sandboxFallbackEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bankTransferEnabled", "onlineEnabled", "sandboxFallbackEnabled", "updatedAt"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Verified parent and adult learner stories curated by academy staff for the public landing page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "roleEn": { "type": "string", "maxLength": 100 },
+        "roleAr": { "type": "string", "maxLength": 100 },
+        "quoteEn": { "type": "string", "maxLength": 420 },
+        "quoteAr": { "type": "string", "maxLength": 420 },
+        "location": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorName", "roleEn", "roleAr", "quoteEn", "quoteAr", "rating", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -445,6 +541,22 @@
     "/support_tickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },
       "description": "Support requests scoped to requesterUid or admin."
+    },
+    "/role_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/RoleRequest" },
+      "description": "Teacher and staff join applications reviewed by academy admins."
+    },
+    "/media_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Private compressed attachments and payment receipts scoped strictly by kind and owner."
+    },
+    "/payment_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "Public-safe payment instructions and active mode flags editable only by finance managers or admins."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Curated parent and student testimonials displayed publicly when published."
     }
   }
 }

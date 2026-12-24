@@ -1,23 +1,36 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
+  Briefcase,
+  CheckCircle2,
   CreditCard,
   Database,
   Eye,
   GraduationCap,
   LayoutDashboard,
   LifeBuoy,
+  Mail,
+  MessageSquareQuote,
   Pencil,
   Plus,
   RotateCcw,
   Shield,
   ShieldOff,
+  Star,
   Trash2,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { auth } from '@/src/lib/firebase';
+import { hasPermission } from '@/src/lib/permissions';
+import {
+  emailProvider,
+  paymentProvider,
+  type EmailStatusResult,
+  type PaymentGatewayStatusResult,
+} from '@/src/lib/adapters';
 import { getTeacherAvatarFallback } from '@/src/data/seedCatalog';
 import {
   createCourseAdmin,
@@ -25,18 +38,24 @@ import {
   createPlanAdmin,
   createProgramAdmin,
   createTeacherAdmin,
+  createTestimonialAdmin,
   deleteCourseAdmin,
   deleteLessonAdmin,
   deletePlanAdmin,
   deleteProgramAdmin,
   deleteTeacherAdmin,
+  deleteTestimonialAdmin,
   fetchAllCertificatesAdmin,
+  fetchAllRoleRequestsAdmin,
+  fetchAllTestimonialsAdmin,
   fetchAllUsersAdmin,
   fetchAuditLogsAdmin,
   fetchStudentsForUser,
   fetchSupportTickets,
+  getStaffRoleLabel,
   initializeAcademyCatalog,
   issueCertificateAdmin,
+  reviewRoleRequestAdmin,
   updateCertificateStatusAdmin,
   updateCourseAdmin,
   updateLessonAdmin,
@@ -44,6 +63,7 @@ import {
   updateProgramAdmin,
   updateSupportTicketStatus,
   updateTeacherAdmin,
+  updateTestimonialAdmin,
   updateUserRoleAdmin,
 } from '@/src/services/academyService';
 import {
@@ -53,6 +73,7 @@ import {
   planInputSchema,
   programInputSchema,
   teacherInputSchema,
+  testimonialInputSchema,
   type AcademyRole,
   type AuditLog,
   type CefrLevel,
@@ -63,8 +84,10 @@ import {
   type Program,
   type PublicCertificate,
   type PublicTeacher,
+  type RoleRequest,
   type StudentProfile,
   type SupportTicket,
+  type Testimonial,
   type UserAccount,
 } from '@/src/types/academy';
 import { PortalShell, type PortalNavItem } from '@/src/components/layout/PortalShell';
@@ -87,15 +110,18 @@ import {
   PlanFormModal,
   ProgramFormModal,
   TeacherFormModal,
+  TestimonialFormModal,
   type CourseFormValues,
   type LessonFormValues,
   type PlanFormValues,
   type ProgramFormValues,
   type TeacherFormValues,
+  type TestimonialFormValues,
 } from '@/src/components/admin/AdminCatalogModals';
 
 interface AdminPortalProps {
   account: UserAccount;
+  isBootstrappedAdmin?: boolean;
   programs: Program[];
   courses: Course[];
   lessons: Lesson[];
@@ -150,6 +176,7 @@ interface PendingDelete {
 
 export function AdminPortal({
   account,
+  isBootstrappedAdmin = false,
   programs,
   courses,
   lessons,
@@ -163,16 +190,41 @@ export function AdminPortal({
 }: AdminPortalProps) {
   const { lang, t } = useI18n();
   const { notify } = useToast();
+  const langRef = useRef(lang);
+  langRef.current = lang;
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const canManageRoles = hasPermission(account.role, 'roles.manage', isBootstrappedAdmin);
+  const canViewUsers =
+    isBootstrappedAdmin || account.role === 'super_admin' || account.role === 'admin';
+  const canViewStudents = hasPermission(account.role, 'students.read', isBootstrappedAdmin);
+  const canManageCurriculum = hasPermission(account.role, 'curriculum.manage', isBootstrappedAdmin);
+  const canIssueCertificates = hasPermission(account.role, 'certificates.issue', isBootstrappedAdmin);
+  const canManageTickets = hasPermission(account.role, 'tickets.manage', isBootstrappedAdmin);
+  const canReadAudit = hasPermission(account.role, 'audit.read', isBootstrappedAdmin);
   const [tab, setTab] = useState('overview');
   const [curriculumSubTab, setCurriculumSubTab] = useState<'programs' | 'courses' | 'lessons'>('programs');
+  const [usersSubTab, setUsersSubTab] = useState<'directory' | 'requests'>('directory');
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
 
   const [users, setUsers] = useState<UserAccount[]>([]);
+  const [roleRequests, setRoleRequests] = useState<RoleRequest[]>([]);
+  const [requestNotes, setRequestNotes] = useState<Record<string, string>>({});
+  const [autoCreateTeacherMap, setAutoCreateTeacherMap] = useState<Record<string, boolean>>({});
+  const [reviewingRequestId, setReviewingRequestId] = useState<string | null>(null);
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [certs, setCerts] = useState<PublicCertificate[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [ticketFilter, setTicketFilter] = useState<'all' | SupportTicket['status']>('all');
 
   // CRUD modals state
@@ -191,6 +243,9 @@ export function AdminPortal({
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
 
+  const [testimonialModalOpen, setTestimonialModalOpen] = useState(false);
+  const [editingTestimonial, setEditingTestimonial] = useState<Testimonial | null>(null);
+
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
   // Certificate modal
@@ -201,36 +256,135 @@ export function AdminPortal({
   const [certFirstName, setCertFirstName] = useState('');
   const [certLevel, setCertLevel] = useState<CefrLevel>('A1');
 
+  // Email delivery status (bootstrapped admin only)
+  const [emailStatus, setEmailStatus] = useState<EmailStatusResult | null>(null);
+  const [checkingEmailStatus, setCheckingEmailStatus] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
+
+  // Payment gateway status
+  const [paymentStatus, setPaymentStatus] = useState<PaymentGatewayStatusResult | null>(null);
+
+  const refreshEmailStatus = useCallback(async () => {
+    if (!isBootstrappedAdmin || !auth.currentUser) return;
+    setCheckingEmailStatus(true);
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      if (!idToken) return;
+      const [status, payStatus] = await Promise.all([
+        emailProvider.getStatus(idToken),
+        paymentProvider.getGatewayStatus(idToken).catch(() => null),
+      ]);
+      if (mountedRef.current) {
+        setEmailStatus(status);
+        if (payStatus) setPaymentStatus(payStatus);
+      }
+    } catch {
+      // leave previous status if backend endpoint is temporarily unavailable
+    } finally {
+      if (mountedRef.current) setCheckingEmailStatus(false);
+    }
+  }, [isBootstrappedAdmin, account.uid]);
+
+  useEffect(() => {
+    void refreshEmailStatus();
+  }, [refreshEmailStatus]);
+
+  const handleSendTestEmail = async () => {
+    if (!auth.currentUser) return;
+    setTestingEmail(true);
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const result = await emailProvider.sendNotificationEmail({
+        template: 'test',
+        lang,
+        idToken,
+        recipientName: account.displayName,
+        recipientEmail: account.email,
+      });
+      if (result.sent) {
+        notify(
+          lang === 'ar'
+            ? `تم إرسال رسالة اختبار بنجاح إلى ${account.email}`
+            : `Test email sent to ${account.email}`,
+          'success'
+        );
+        void refreshEmailStatus();
+      } else if (result.queued && result.provider === 'sandbox_adapter') {
+        notify(
+          lang === 'ar'
+            ? 'أضف مفتاح RESEND_API_KEY في الإعدادات (Secrets) لتفعيل الإرسال الفعلي.'
+            : 'Add RESEND_API_KEY in Settings -> Secrets to enable live delivery.',
+          'info'
+        );
+        void refreshEmailStatus();
+      } else {
+        notify(
+          result.error ||
+            (lang === 'ar' ? 'تعذر إرسال رسالة الاختبار.' : 'Could not send test email.'),
+          'error'
+        );
+      }
+    } catch {
+      notify(lang === 'ar' ? 'تعذر الوصول إلى خدمة البريد.' : 'Could not reach email service.', 'error');
+    } finally {
+      setTestingEmail(false);
+    }
+  };
+
   const loadData = useCallback(async () => {
-    if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
-      setLoading(false);
+    const activeUser = auth.currentUser;
+    if (!activeUser || !activeUser.emailVerified || activeUser.uid !== account.uid) {
+      if (mountedRef.current) setLoading(false);
       return;
     }
+    const startedUid = activeUser.uid;
     setLoading(true);
     try {
-      const [u, s, c, tk, lg] = await Promise.all([
-        fetchAllUsersAdmin(),
-        fetchStudentsForUser(account.uid, true),
-        fetchAllCertificatesAdmin(),
-        fetchSupportTickets(account.uid, true),
-        fetchAuditLogsAdmin(),
+      const results = await Promise.allSettled([
+        canViewUsers ? fetchAllUsersAdmin() : Promise.resolve<UserAccount[]>([]),
+        canViewStudents ? fetchStudentsForUser(account.uid, true) : Promise.resolve<StudentProfile[]>([]),
+        canIssueCertificates ? fetchAllCertificatesAdmin() : Promise.resolve<PublicCertificate[]>([]),
+        canManageTickets ? fetchSupportTickets(account.uid, true) : Promise.resolve<SupportTicket[]>([]),
+        canReadAudit ? fetchAuditLogsAdmin() : Promise.resolve<AuditLog[]>([]),
+        canViewUsers ? fetchAllRoleRequestsAdmin() : Promise.resolve<RoleRequest[]>([]),
+        canManageCurriculum ? fetchAllTestimonialsAdmin() : Promise.resolve<Testimonial[]>([]),
       ]);
-      setUsers(u);
-      setStudents(s);
-      setCerts(c);
-      setTickets(tk);
-      setLogs(lg);
-    } catch {
-      notify(
-        lang === 'ar'
-          ? 'تعذر تحميل بيانات الإدارة. يرجى التحقق من صلاحية الحساب.'
-          : 'Could not load admin datasets. Ensure admin role is verified.',
-        'error'
-      );
+
+      if (!mountedRef.current || !auth.currentUser || auth.currentUser.uid !== startedUid) {
+        return;
+      }
+
+      const [uRes, sRes, cRes, tkRes, lgRes, rrRes, tstRes] = results;
+      if (uRes.status === 'fulfilled') setUsers(uRes.value);
+      if (sRes.status === 'fulfilled') setStudents(sRes.value);
+      if (cRes.status === 'fulfilled') setCerts(cRes.value);
+      if (tkRes.status === 'fulfilled') setTickets(tkRes.value);
+      if (lgRes.status === 'fulfilled') setLogs(lgRes.value);
+      if (rrRes.status === 'fulfilled') setRoleRequests(rrRes.value);
+      if (tstRes.status === 'fulfilled') setTestimonials(tstRes.value);
+
+      const failed = results.some((r) => r.status === 'rejected');
+      if (failed) {
+        notify(
+          langRef.current === 'ar'
+            ? 'تعذر تحميل بعض أقسام الإدارة. يرجى التحقق من صلاحية الحساب.'
+            : 'Some admin datasets could not be loaded for this account role.',
+          'error'
+        );
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
-  }, [account.uid, lang, notify]);
+  }, [
+    account.uid,
+    canIssueCertificates,
+    canManageCurriculum,
+    canManageTickets,
+    canReadAudit,
+    canViewStudents,
+    canViewUsers,
+    notify,
+  ]);
 
   useEffect(() => {
     void loadData();
@@ -372,6 +526,36 @@ export function AdminPortal({
       await refreshAll();
     } catch {
       notify(lang === 'ar' ? 'تعذر حفظ الباقة.' : 'Failed to save plan.', 'error');
+    }
+  };
+
+  const handleTestimonialSubmit = async (values: TestimonialFormValues) => {
+    const parsed = testimonialInputSchema.safeParse(values);
+    if (!parsed.success) {
+      notify(
+        lang === 'ar'
+          ? 'يرجى التحقق من بيانات الشهادة المكتوبة.'
+          : 'Please verify testimonial author, role, and quotes.',
+        'error'
+      );
+      return;
+    }
+    try {
+      if (editingTestimonial) {
+        await updateTestimonialAdmin(account.uid, editingTestimonial.id, parsed.data);
+        notify(lang === 'ar' ? 'تم تحديث الشهادة بنجاح.' : 'Testimonial updated.', 'success');
+      } else {
+        await createTestimonialAdmin(account.uid, parsed.data);
+        notify(
+          lang === 'ar' ? 'تمت إضافة الشهادة للموقع.' : 'Testimonial added to catalog.',
+          'success'
+        );
+      }
+      setTestimonialModalOpen(false);
+      setEditingTestimonial(null);
+      await refreshAll();
+    } catch {
+      notify(lang === 'ar' ? 'تعذر حفظ الشهادة.' : 'Failed to save testimonial.', 'error');
     }
   };
 
@@ -1030,6 +1214,122 @@ export function AdminPortal({
     [account.uid, lang, notify, refreshAll]
   );
 
+  const testimonialColumns: DataTableColumn<Testimonial>[] = useMemo(
+    () => [
+      {
+        key: 'author',
+        header: lang === 'ar' ? 'الكاتب' : 'Author',
+        sortable: true,
+        sortValue: (tst) => tst.authorName,
+        hideOnMobileCard: true,
+        render: (tst) => (
+          <div className="min-w-0">
+            <div className="font-semibold text-academy-navy truncate">
+              {tst.authorName}
+              {tst.featured && (
+                <span className="ms-2 text-[10px] font-semibold text-academy-gold uppercase">
+                  ★ {lang === 'ar' ? 'مميز' : 'Featured'}
+                </span>
+              )}
+            </div>
+            <div className="text-xs text-academy-subtle truncate">
+              {lang === 'ar' ? tst.roleAr : tst.roleEn}
+            </div>
+          </div>
+        ),
+      },
+      {
+        key: 'quote',
+        header: lang === 'ar' ? 'الاقتباس' : 'Quote',
+        render: (tst) => (
+          <p className="text-xs text-academy-muted line-clamp-2 max-w-md">
+            {lang === 'ar' ? tst.quoteAr : tst.quoteEn}
+          </p>
+        ),
+      },
+      {
+        key: 'rating',
+        header: lang === 'ar' ? 'التقييم' : 'Rating',
+        align: 'end',
+        render: (tst) => (
+          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-xs text-academy-gold font-semibold">
+            <Star className="w-3.5 h-3.5 fill-current" />
+            {tst.rating}/5
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: lang === 'ar' ? 'الحالة' : 'Status',
+        align: 'end',
+        render: (tst) => (
+          <StatusText
+            tone={contentStatusTone(tst.status)}
+            label={
+              tst.status === 'published'
+                ? lang === 'ar'
+                  ? 'منشور'
+                  : 'Published'
+                : lang === 'ar'
+                ? 'مسودة'
+                : 'Draft'
+            }
+          />
+        ),
+      },
+      {
+        key: 'actions',
+        header: lang === 'ar' ? 'إجراءات' : 'Actions',
+        align: 'end',
+        render: (tst) => (
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Edit ${tst.authorName}`}
+              onClick={() => {
+                setEditingTestimonial(tst);
+                setTestimonialModalOpen(true);
+              }}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-academy-error hover:bg-academy-error-soft"
+              aria-label={`Delete ${tst.authorName}`}
+              onClick={() =>
+                setPendingDelete({
+                  title: lang === 'ar' ? 'حذف الشهادة؟' : 'Delete Testimonial?',
+                  description:
+                    lang === 'ar'
+                      ? `هل تريد حذف شهادة "${tst.authorName}"؟`
+                      : `Remove testimonial from "${tst.authorName}"?`,
+                  onConfirm: async () => {
+                    try {
+                      await deleteTestimonialAdmin(account.uid, tst.id, tst.authorName);
+                      await refreshAll();
+                      notify(lang === 'ar' ? 'تمت إزالة الشهادة.' : 'Testimonial removed.', 'info');
+                    } catch {
+                      notify(
+                        lang === 'ar' ? 'تعذرت إزالة الشهادة.' : 'Failed to remove testimonial.',
+                        'error'
+                      );
+                    }
+                  },
+                })
+              }
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [account.uid, lang, notify, refreshAll]
+  );
+
   const userColumns: DataTableColumn<UserAccount>[] = useMemo(
     () => [
       {
@@ -1057,28 +1357,47 @@ export function AdminPortal({
         header: lang === 'ar' ? 'الدور والصلاحية' : 'Role',
         sortable: true,
         sortValue: (u) => u.role,
-        render: (u) => (
-          <Select
-            aria-label={`Role for ${u.displayName}`}
-            value={u.role}
-            onChange={async (e) => {
-              try {
-                await updateUserRoleAdmin(account.uid, u.uid, e.target.value as AcademyRole);
-                await loadData();
-                notify(`Updated role for ${u.displayName}.`, 'success');
-              } catch {
-                notify('Failed to update user role.', 'error');
-              }
-            }}
-            className="text-xs py-1.5 min-h-[34px] max-w-[190px]"
-          >
-            {ASSIGNABLE_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {formatRoleLabel(r)}
-              </option>
-            ))}
-          </Select>
-        ),
+        render: (u) => {
+          const canEditTarget =
+            canManageRoles || (canViewUsers && u.role !== 'super_admin' && u.uid !== account.uid);
+          if (!canEditTarget) {
+            return (
+              <span className="text-xs font-medium text-academy-muted">
+                {formatRoleLabel(u.role)}
+              </span>
+            );
+          }
+          const allowedOptions = canManageRoles
+            ? ASSIGNABLE_ROLES
+            : ASSIGNABLE_ROLES.filter((r) => r !== 'super_admin');
+          return (
+            <Select
+              aria-label={`Role for ${u.displayName}`}
+              value={u.role}
+              onChange={async (e) => {
+                try {
+                  await updateUserRoleAdmin(
+                    account.uid,
+                    u.uid,
+                    e.target.value as AcademyRole,
+                    isBootstrappedAdmin
+                  );
+                  await loadData();
+                  notify(`Updated role for ${u.displayName}.`, 'success');
+                } catch {
+                  notify('Failed to update user role.', 'error');
+                }
+              }}
+              className="text-xs py-1.5 min-h-[34px] max-w-[190px]"
+            >
+              {allowedOptions.map((r) => (
+                <option key={r} value={r}>
+                  {formatRoleLabel(r)}
+                </option>
+              ))}
+            </Select>
+          );
+        },
       },
       {
         key: 'level',
@@ -1091,7 +1410,7 @@ export function AdminPortal({
         ),
       },
     ],
-    [account.uid, lang, loadData, notify]
+    [account.uid, canManageRoles, canViewUsers, isBootstrappedAdmin, lang, loadData, notify]
   );
 
   const certColumns: DataTableColumn<PublicCertificate>[] = useMemo(
@@ -1224,47 +1543,72 @@ export function AdminPortal({
 
   const navItems: PortalNavItem[] = [
     { id: 'overview', label: t.dashboard, icon: <LayoutDashboard className="w-4 h-4" /> },
-    {
-      id: 'curriculum',
-      label: lang === 'ar' ? 'المناهج والبرامج' : 'Curriculum',
-      icon: <BookOpen className="w-4 h-4" />,
-    },
-    {
-      id: 'teachers',
-      label: lang === 'ar' ? 'المعلمون' : 'Educators',
-      icon: <GraduationCap className="w-4 h-4" />,
-      badge: teachers.length,
-    },
-    {
-      id: 'plans',
-      label: lang === 'ar' ? 'الباقات والأسعار' : 'Plans & Pricing',
-      icon: <CreditCard className="w-4 h-4" />,
-    },
-    {
-      id: 'users',
-      label: lang === 'ar' ? 'المستخدمون والأدوار' : 'Users & Roles',
-      icon: <Users className="w-4 h-4" />,
-    },
-    { id: 'certificates', label: t.certificates, icon: <Award className="w-4 h-4" /> },
-    {
-      id: 'tickets',
-      label: lang === 'ar' ? 'تذاكر الدعم' : 'Support Tickets',
-      icon: <LifeBuoy className="w-4 h-4" />,
-      badge: openTicketsCount,
-    },
-    {
-      id: 'audit',
-      label: lang === 'ar' ? 'سجل التدقيق' : 'Audit Logs',
-      icon: <Shield className="w-4 h-4" />,
-    },
+    ...(canManageCurriculum
+      ? [
+          {
+            id: 'curriculum',
+            label: lang === 'ar' ? 'المناهج والبرامج' : 'Curriculum',
+            icon: <BookOpen className="w-4 h-4" />,
+          },
+          {
+            id: 'teachers',
+            label: lang === 'ar' ? 'المعلمون' : 'Educators',
+            icon: <GraduationCap className="w-4 h-4" />,
+            badge: teachers.length,
+          },
+          {
+            id: 'plans',
+            label: lang === 'ar' ? 'الباقات والأسعار' : 'Plans & Pricing',
+            icon: <CreditCard className="w-4 h-4" />,
+          },
+          {
+            id: 'testimonials',
+            label: lang === 'ar' ? 'آراء الأسر' : 'Testimonials',
+            icon: <MessageSquareQuote className="w-4 h-4" />,
+            badge: testimonials.length || undefined,
+          },
+        ]
+      : []),
+    ...(canViewUsers
+      ? [
+          {
+            id: 'users',
+            label: lang === 'ar' ? 'المستخدمون والأدوار' : 'Users & Roles',
+            icon: <Users className="w-4 h-4" />,
+            badge: roleRequests.filter((r) => r.status === 'pending').length || undefined,
+          },
+        ]
+      : []),
+    ...(canIssueCertificates
+      ? [{ id: 'certificates', label: t.certificates, icon: <Award className="w-4 h-4" /> }]
+      : []),
+    ...(canManageTickets
+      ? [
+          {
+            id: 'tickets',
+            label: lang === 'ar' ? 'تذاكر الدعم' : 'Support Tickets',
+            icon: <LifeBuoy className="w-4 h-4" />,
+            badge: openTicketsCount,
+          },
+        ]
+      : []),
+    ...(canReadAudit
+      ? [
+          {
+            id: 'audit',
+            label: lang === 'ar' ? 'سجل التدقيق' : 'Audit Logs',
+            icon: <Shield className="w-4 h-4" />,
+          },
+        ]
+      : []),
   ];
 
-  const seedButton = (
+  const seedButton = canManageCurriculum ? (
     <Button variant="secondary" size="sm" disabled={seeding} onClick={handleSeedCatalog}>
       <Database className="w-4 h-4" />
       <span>{seeding ? (lang === 'ar' ? 'جارٍ التهيئة...' : 'Initializing...') : t.initializeCatalog}</span>
     </Button>
-  );
+  ) : null;
 
   return (
     <PortalShell
@@ -1502,6 +1846,122 @@ export function AdminPortal({
                       ))}
                     </div>
                   </Card>
+
+                  {isBootstrappedAdmin && (
+                    <Card className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Mail className="w-4 h-4 text-academy-emerald" />
+                          <h2 className="text-sm font-semibold text-academy-navy">
+                            {lang === 'ar' ? 'خدمة البريد الإلكتروني' : 'Email Delivery'}
+                          </h2>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusText
+                            tone={emailStatus?.configured ? 'success' : 'warning'}
+                            label={
+                              emailStatus?.configured
+                                ? lang === 'ar'
+                                  ? 'مفعّل'
+                                  : 'Active'
+                                : lang === 'ar'
+                                ? 'بانتظار المفتاح'
+                                : 'Setup needed'
+                            }
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void refreshEmailStatus()}
+                            disabled={checkingEmailStatus}
+                            aria-label={lang === 'ar' ? 'تحديث حالة البريد' : 'Refresh email status'}
+                            className="p-1 rounded-md text-academy-subtle hover:text-academy-navy hover:bg-academy-border/40 transition-colors disabled:opacity-50"
+                          >
+                            <RotateCcw
+                              className={`w-3.5 h-3.5 ${checkingEmailStatus ? 'animate-spin' : ''}`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-academy-subtle leading-relaxed">
+                        {emailStatus?.configured
+                          ? lang === 'ar'
+                            ? `المرسل الحالي: ${emailStatus.fromAddress}`
+                            : `Sender: ${emailStatus.fromAddress}`
+                          : lang === 'ar'
+                          ? 'أضف RESEND_API_KEY في الإعدادات لتفعيل إرسال رسائل الترحيب وتأكيد الحجوزات والفواتير تلقائياً.'
+                          : 'Add RESEND_API_KEY in Secrets to enable welcome, booking, and receipt emails.'}
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        disabled={testingEmail}
+                        onClick={() => void handleSendTestEmail()}
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>
+                          {testingEmail
+                            ? lang === 'ar'
+                              ? 'جارٍ الإرسال...'
+                              : 'Sending...'
+                            : lang === 'ar'
+                            ? 'إرسال رسالة اختبار'
+                            : 'Send Test Email'}
+                        </span>
+                      </Button>
+                    </Card>
+                  )}
+
+                  {isBootstrappedAdmin && (
+                    <Card className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <CreditCard className="w-4 h-4 text-academy-emerald" />
+                          <h2 className="text-sm font-semibold text-academy-navy">
+                            {lang === 'ar' ? 'بوابة الدفع الإلكتروني' : 'Payment Gateway'}
+                          </h2>
+                        </div>
+                        <StatusText
+                          tone={paymentStatus?.onlineConfigured ? 'success' : 'info'}
+                          label={
+                            paymentStatus?.onlineConfigured
+                              ? paymentStatus.mode === 'live'
+                                ? lang === 'ar'
+                                  ? 'مباشر'
+                                  : 'Live'
+                                : lang === 'ar'
+                                ? 'اختبار'
+                                : 'Test'
+                              : lang === 'ar'
+                              ? 'جاهز للربط'
+                              : 'Ready'
+                          }
+                        />
+                      </div>
+                      <p className="text-xs text-academy-subtle leading-relaxed">
+                        {paymentStatus?.onlineConfigured
+                          ? lang === 'ar'
+                            ? `البوابة المربوطة حالياً: ${paymentStatus.provider.toUpperCase()}.`
+                            : `Connected provider: ${paymentStatus.provider.toUpperCase()}.`
+                          : lang === 'ar'
+                          ? 'الدفع بالتحويل البنكي/المحفظة يعمل فوراً. بوابة البطاقات جاهزة لربط Stripe أو Moyasar أو Tap أو PayPal فور توفر حساب العميل.'
+                          : 'Bank/wallet transfers are live. Card checkout is ready to connect Stripe, Moyasar, Tap, or PayPal once client credentials arrive.'}
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => onSwitchPortal('finance')}
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>
+                          {lang === 'ar'
+                            ? 'فتح المالية وإعدادات الدفع'
+                            : 'Open Finance & Payment Settings'}
+                        </span>
+                      </Button>
+                    </Card>
+                  )}
                 </div>
               </div>
             </div>
@@ -1760,37 +2220,339 @@ export function AdminPortal({
               />
             ))}
 
+          {/* Testimonials Tab */}
+          {tab === 'testimonials' &&
+            (testimonials.length === 0 ? (
+              <EmptyState
+                icon={<MessageSquareQuote className="w-5 h-5" />}
+                title={lang === 'ar' ? 'لا توجد شهادات منشورة بعد' : 'No testimonials saved yet'}
+                description={
+                  lang === 'ar'
+                    ? 'أضف آراء الأسر والمتعلمين لتظهر في قسم التجارب الحقيقية بالصفحة الرئيسية.'
+                    : 'Add parent and learner stories to showcase real experiences on the public homepage.'
+                }
+                action={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setEditingTestimonial(null);
+                      setTestimonialModalOpen(true);
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'إضافة شهادة' : 'Add Testimonial'}</span>
+                  </Button>
+                }
+              />
+            ) : (
+              <DataTable
+                rows={testimonials}
+                columns={testimonialColumns}
+                rowKey={(tst) => tst.id}
+                searchPlaceholder={lang === 'ar' ? 'ابحث في الآراء…' : 'Search testimonials…'}
+                searchText={(tst) =>
+                  `${tst.authorName} ${tst.roleEn} ${tst.roleAr} ${tst.quoteEn} ${tst.quoteAr}`
+                }
+                filterLabel={lang === 'ar' ? 'الحالة' : 'Status'}
+                filterOptions={[
+                  { value: 'published', label: lang === 'ar' ? 'منشور' : 'Published' },
+                  { value: 'draft', label: lang === 'ar' ? 'مسودة' : 'Draft' },
+                ]}
+                filterValue={(tst) => tst.status}
+                mobileTitle={(tst) => tst.authorName}
+                toolbarEnd={
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setEditingTestimonial(null);
+                      setTestimonialModalOpen(true);
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'إضافة شهادة' : 'Add Testimonial'}</span>
+                  </Button>
+                }
+              />
+            ))}
+
           {/* Users & Roles Tab */}
           {tab === 'users' && (
-            <DataTable
-              rows={users}
-              columns={userColumns}
-              rowKey={(u) => u.uid}
-              searchPlaceholder={
-                lang === 'ar' ? 'ابحث بالاسم أو البريد…' : 'Search by name or email…'
-              }
-              searchText={(u) => `${u.displayName} ${u.email} ${u.role}`}
-              filterLabel={lang === 'ar' ? 'الدور' : 'Role'}
-              filterOptions={ASSIGNABLE_ROLES.map((r) => ({
-                value: r,
-                label: formatRoleLabel(r),
-              }))}
-              filterValue={(u) => u.role}
-              mobileTitle={(u) => (
-                <div className="flex items-center gap-2.5">
-                  <Avatar name={u.displayName} size="sm" tone="emerald" />
-                  <div className="min-w-0">
-                    <div className="truncate">{u.displayName}</div>
-                    <div className="text-xs font-normal font-mono text-academy-subtle truncate">
-                      {u.email}
+            <div className="space-y-4">
+              <Tabs
+                value={usersSubTab}
+                onChange={setUsersSubTab}
+                options={[
+                  {
+                    id: 'directory',
+                    label: lang === 'ar' ? 'المستخدمون والأدوار' : 'Users Directory',
+                    count: users.length,
+                  },
+                  {
+                    id: 'requests',
+                    label: lang === 'ar' ? 'طلبات الانضمام' : 'Join Requests',
+                    count: roleRequests.filter((r) => r.status === 'pending').length,
+                  },
+                ]}
+              />
+
+              {usersSubTab === 'directory' ? (
+                <DataTable
+                  rows={users}
+                  columns={userColumns}
+                  rowKey={(u) => u.uid}
+                  searchPlaceholder={
+                    lang === 'ar' ? 'ابحث بالاسم أو البريد…' : 'Search by name or email…'
+                  }
+                  searchText={(u) => `${u.displayName} ${u.email} ${u.role}`}
+                  filterLabel={lang === 'ar' ? 'الدور' : 'Role'}
+                  filterOptions={ASSIGNABLE_ROLES.map((r) => ({
+                    value: r,
+                    label: formatRoleLabel(r),
+                  }))}
+                  filterValue={(u) => u.role}
+                  mobileTitle={(u) => (
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={u.displayName} size="sm" tone="emerald" />
+                      <div className="min-w-0">
+                        <div className="truncate">{u.displayName}</div>
+                        <div className="text-xs font-normal font-mono text-academy-subtle truncate">
+                          {u.email}
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
+                  emptyMessage={
+                    lang === 'ar' ? 'لا يوجد مستخدمون مطابقون للبحث.' : 'No matching users found.'
+                  }
+                />
+              ) : roleRequests.length === 0 ? (
+                <EmptyState
+                  icon={<Briefcase className="w-5 h-5" />}
+                  title={lang === 'ar' ? 'لا توجد طلبات انضمام' : 'No join requests yet'}
+                  description={
+                    lang === 'ar'
+                      ? 'عندما يقدّم معلم أو موظف إداري طلباً للانضمام، سيظهر هنا لمراجعته واعتماده.'
+                      : 'When teachers or staff submit join requests, they will appear here for review.'
+                  }
+                />
+              ) : (
+                <div className="space-y-3">
+                  {roleRequests.map((req) => {
+                    const isPending = req.status === 'pending';
+                    const isApproved = req.status === 'approved';
+                    const isTeacher = req.requestedRole === 'teacher';
+                    const autoCreateTeacher = autoCreateTeacherMap[req.id] ?? true;
+                    const noteDraft = requestNotes[req.id] ?? '';
+                    const isBusy = reviewingRequestId === req.id;
+
+                    return (
+                      <Card key={req.id} className="space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <Avatar name={req.requesterName} size="sm" tone="navy" />
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="font-semibold text-sm text-academy-navy truncate">
+                                {req.requesterName}
+                              </div>
+                              <div className="text-xs font-mono text-academy-subtle truncate">
+                                {req.requesterEmail}
+                              </div>
+                              <div className="text-xs font-medium text-academy-emerald pt-0.5">
+                                {lang === 'ar' ? 'الدور المطلوب: ' : 'Requested: '}
+                                {getStaffRoleLabel(req.requestedRole, lang)}
+                              </div>
+                            </div>
+                          </div>
+                          <StatusText
+                            tone={isApproved ? 'success' : isPending ? 'warning' : 'error'}
+                            label={
+                              isApproved
+                                ? lang === 'ar'
+                                  ? 'تمت الموافقة'
+                                  : 'Approved'
+                                : isPending
+                                ? lang === 'ar'
+                                  ? 'بانتظار المراجعة'
+                                  : 'Pending'
+                                : lang === 'ar'
+                                ? 'مرفوض'
+                                : 'Rejected'
+                            }
+                          />
+                        </div>
+
+                        <div className="grid sm:grid-cols-3 gap-3 text-xs text-academy-muted bg-academy-canvas border border-academy-border rounded-[12px] p-3.5">
+                          <div>
+                            <div className="text-academy-subtle mb-0.5">
+                              {lang === 'ar' ? 'المؤهل' : 'Qualification'}
+                            </div>
+                            <div className="font-medium text-academy-navy">
+                              {req.qualification || '—'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-academy-subtle mb-0.5">
+                              {lang === 'ar' ? 'سنوات الخبرة' : 'Experience'}
+                            </div>
+                            <div className="font-medium text-academy-navy font-mono tabular-nums">
+                              {typeof req.experienceYears === 'number'
+                                ? lang === 'ar'
+                                  ? `${req.experienceYears} سنوات`
+                                  : `${req.experienceYears} yrs`
+                                : '—'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-academy-subtle mb-0.5">
+                              {lang === 'ar' ? 'اللغات' : 'Languages'}
+                            </div>
+                            <div className="font-medium text-academy-navy">
+                              {req.languages || '—'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {req.bio && (
+                          <p className="text-xs text-academy-muted leading-relaxed">{req.bio}</p>
+                        )}
+
+                        {isPending ? (
+                          <div className="space-y-3 pt-2 border-t border-academy-border">
+                            <Input
+                              label={
+                                lang === 'ar'
+                                  ? 'ملاحظة للمتقدم (اختياري)'
+                                  : 'Note for applicant (optional)'
+                              }
+                              type="text"
+                              value={noteDraft}
+                              onChange={(e) =>
+                                setRequestNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
+                              }
+                              placeholder={
+                                lang === 'ar'
+                                  ? 'مثال: أهلاً بك في فريق ضَاد!'
+                                  : 'e.g., Welcome to the Dhad team!'
+                              }
+                            />
+                            {isTeacher && (
+                              <label className="flex items-center gap-2 text-xs text-academy-muted cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={autoCreateTeacher}
+                                  onChange={(e) =>
+                                    setAutoCreateTeacherMap((prev) => ({
+                                      ...prev,
+                                      [req.id]: e.target.checked,
+                                    }))
+                                  }
+                                  className="accent-academy-emerald w-4 h-4"
+                                />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'إنشاء بطاقة معلم (مسودة غير منشورة) في الدليل العام لمراجعتها لاحقاً'
+                                    : 'Create a draft teacher profile (inactive) in the public directory'}
+                                </span>
+                              </label>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={isBusy}
+                                onClick={async () => {
+                                  setReviewingRequestId(req.id);
+                                  try {
+                                    await reviewRoleRequestAdmin({
+                                      actorUid: account.uid,
+                                      request: req,
+                                      decision: 'approved',
+                                      adminNote: noteDraft,
+                                      createPublicTeacherCard: isTeacher && autoCreateTeacher,
+                                      sendDecisionEmail: isBootstrappedAdmin,
+                                      lang,
+                                    });
+                                    await refreshAll();
+                                    notify(
+                                      lang === 'ar'
+                                        ? `تمت الموافقة وترقية ${req.requesterName} إلى ${getStaffRoleLabel(req.requestedRole, 'ar')}.`
+                                        : `Approved ${req.requesterName} as ${getStaffRoleLabel(req.requestedRole, 'en')}.`,
+                                      'success'
+                                    );
+                                  } catch {
+                                    notify(
+                                      lang === 'ar'
+                                        ? 'تعذر اعتماد الطلب حالياً.'
+                                        : 'Could not approve request.',
+                                      'error'
+                                    );
+                                  } finally {
+                                    setReviewingRequestId(null);
+                                  }
+                                }}
+                              >
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>
+                                  {lang === 'ar' ? 'اعتماد وترقية الحساب' : 'Approve & Promote'}
+                                </span>
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={async () => {
+                                  setReviewingRequestId(req.id);
+                                  try {
+                                    await reviewRoleRequestAdmin({
+                                      actorUid: account.uid,
+                                      request: req,
+                                      decision: 'rejected',
+                                      adminNote: noteDraft,
+                                      sendDecisionEmail: isBootstrappedAdmin,
+                                      lang,
+                                    });
+                                    await loadData();
+                                    notify(
+                                      lang === 'ar'
+                                        ? 'تم رفض الطلب وإشعار المتقدم.'
+                                        : 'Request rejected and applicant notified.',
+                                      'info'
+                                    );
+                                  } catch {
+                                    notify(
+                                      lang === 'ar'
+                                        ? 'تعذر رفض الطلب حالياً.'
+                                        : 'Could not reject request.',
+                                      'error'
+                                    );
+                                  } finally {
+                                    setReviewingRequestId(null);
+                                  }
+                                }}
+                              >
+                                <XCircle className="w-4 h-4" />
+                                <span>{lang === 'ar' ? 'رفض الطلب' : 'Reject'}</span>
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          req.adminNote && (
+                            <div className="text-xs bg-academy-canvas border border-academy-border rounded-[10px] px-3.5 py-2 text-academy-muted">
+                              <span className="font-semibold text-academy-navy">
+                                {lang === 'ar' ? 'ملاحظة الإدارة: ' : 'Admin note: '}
+                              </span>
+                              {req.adminNote}
+                            </div>
+                          )
+                        )}
+                      </Card>
+                    );
+                  })}
                 </div>
               )}
-              emptyMessage={
-                lang === 'ar' ? 'لا يوجد مستخدمون مطابقون للبحث.' : 'No matching users found.'
-              }
-            />
+            </div>
           )}
 
           {/* Certificates Tab */}
@@ -1981,6 +2743,16 @@ export function AdminPortal({
         }}
         editing={editingPlan}
         onSubmit={handlePlanSubmit}
+      />
+
+      <TestimonialFormModal
+        open={testimonialModalOpen}
+        onClose={() => {
+          setTestimonialModalOpen(false);
+          setEditingTestimonial(null);
+        }}
+        editing={editingTestimonial}
+        onSubmit={handleTestimonialSubmit}
       />
 
       {/* Issue Certificate Modal */}

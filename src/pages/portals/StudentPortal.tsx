@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Timestamp } from 'firebase/firestore';
 import {
   Bell,
   BookOpen,
@@ -9,11 +10,22 @@ import {
   Layers,
   LayoutDashboard,
   LifeBuoy,
+  Link2,
+  Lock,
+  Paperclip,
   TrendingUp,
   Video,
+  X,
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { DhadMascot } from '@/src/components/ui/DhadMascot';
+import { StaffApplicationForm } from '@/src/components/roles/StaffApplicationForm';
+import { AttachmentPreview } from '@/src/components/ui/AttachmentPreview';
+import {
+  isValidExternalAttachmentUrl,
+  uploadAssignmentAttachment,
+  type UploadedAsset,
+} from '@/src/services/storageService';
 import { auth } from '@/src/lib/firebase';
 import {
   cancelBooking,
@@ -30,9 +42,9 @@ import {
   fetchPlacementAttempts,
   markNotificationRead,
   recordLessonProgress,
-  runSandboxCheckout,
   submitAssignment,
 } from '@/src/services/academyService';
+import { CheckoutModal } from '@/src/components/billing/CheckoutModal';
 import {
   ACADEMY_IMAGES,
   DEFAULT_SLOT_OFFSETS_HOURS,
@@ -139,6 +151,7 @@ export function StudentPortal({
   const [placements, setPlacements] = useState<PlacementAttempt[]>([]);
 
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
+  const enrollingCourseIdsRef = useRef<Set<string>>(new Set());
   const [activeRoom, setActiveRoom] = useState<Booking | null>(null);
   const [vocabOpen, setVocabOpen] = useState(false);
   const [weeklyGoal, setWeeklyGoal] = useState<number>(() => {
@@ -171,11 +184,16 @@ export function StudentPortal({
   // Assignment submission
   const [submittingAsgId, setSubmittingAsgId] = useState<string | null>(null);
   const [submissionDraft, setSubmissionDraft] = useState('');
+  const [submissionAttachment, setSubmissionAttachment] = useState<UploadedAsset | null>(null);
+  const [submissionLinkDraft, setSubmissionLinkDraft] = useState('');
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [attachmentProgress, setAttachmentProgress] = useState(0);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const asgFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sandbox Checkout
+  // Checkout & Paywall Upgrade Prompt
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
-  const [couponInput, setCouponInput] = useState('');
-  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [upgradePrompt, setUpgradePrompt] = useState<'lesson' | 'live_class' | null>(null);
 
   // Support ticket
   const [ticketSubject, setTicketSubject] = useState('');
@@ -191,12 +209,18 @@ export function StudentPortal({
   const isChild = childPreviewMode;
 
   const loadData = useCallback(async () => {
-    if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
+    const currentUser = auth.currentUser;
+    if (!currentUser || currentUser.uid !== account.uid) {
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
+      // Ensure Firestore receives a ready ID token before firing parallel queries
+      await currentUser.getIdToken();
+      if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
+        return;
+      }
       const [enr, prg, asg, bkg, ord, ent, ntf, plc] = await Promise.all([
         fetchEnrollments(account.uid, false),
         fetchLessonProgress(account.uid),
@@ -207,6 +231,9 @@ export function StudentPortal({
         fetchNotifications(account.uid),
         fetchPlacementAttempts(account.uid),
       ]);
+      if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
+        return;
+      }
       setEnrollments(enr);
       setProgress(prg);
       setAssignments(asg);
@@ -216,10 +243,15 @@ export function StudentPortal({
       setNotifications(ntf);
       setPlacements(plc);
     } catch (err) {
+      if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
+        return;
+      }
       console.error('Student data load error:', err);
       notify('Could not refresh student portal records.', 'error');
     } finally {
-      setLoading(false);
+      if (auth.currentUser?.uid === account.uid) {
+        setLoading(false);
+      }
     }
   }, [account.uid, notify]);
 
@@ -257,6 +289,12 @@ export function StudentPortal({
       : 0;
   const unreadNotifs = notifications.filter((n) => !n.read).length;
   const activeEntitlement = entitlements.find((e) => e.status === 'active');
+  const hasFullCourseAccess = Boolean(isAdmin || activeEntitlement);
+  const hasLiveClassAccess = Boolean(
+    isAdmin ||
+      entitlements.some((e) => e.status === 'active' && e.accessScope !== 'self_paced')
+  );
+  const pendingPaymentOrder = orders.find((o) => o.status === 'pending');
 
   const allVocabCards = Object.values(SEED_VOCABULARY).flat();
 
@@ -288,19 +326,75 @@ export function StudentPortal({
   const learningPathSlice = displayLessons.slice(0, 6);
   const goalProgressPct = Math.min(100, Math.round((completedLessons.length / weeklyGoal) * 100));
 
+  const openBookLiveModal = () => {
+    if (!hasLiveClassAccess) {
+      if (isChild) {
+        notify(
+          lang === 'ar'
+            ? 'اطلب من ولي أمرك تفعيل باقة تشمل الحصص المباشرة.'
+            : 'Please ask your parent to activate a plan that includes live classes.',
+          'info'
+        );
+        return;
+      }
+      setUpgradePrompt('live_class');
+      return;
+    }
+    setBookModalOpen(true);
+  };
+
   const handleOpenLesson = async (lesson: Lesson) => {
+    if (!hasFullCourseAccess && !lesson.isFreePreview) {
+      if (isChild) {
+        notify(
+          lang === 'ar'
+            ? 'هذا الدرس مقفول. اطلب من ولي أمرك تفعيل الاشتراك لفتحه.'
+            : 'This lesson is locked. Ask your parent to unlock it with a subscription.',
+          'info'
+        );
+        return;
+      }
+      setUpgradePrompt('lesson');
+      return;
+    }
     const course = displayCourses.find((c) => c.id === lesson.courseId);
-    if (course && !enrollments.some((e) => e.courseId === course.id)) {
+    if (
+      course &&
+      !enrollments.some((e) => e.courseId === course.id) &&
+      !enrollingCourseIdsRef.current.has(course.id)
+    ) {
+      enrollingCourseIdsRef.current.add(course.id);
       try {
-        await enrollInCourse({
+        const enrId = await enrollInCourse({
           studentUid: account.uid,
           programId: course.programId,
           courseId: course.id,
           curriculumVersion: course.curriculumVersion,
           levelCode: course.levelCode,
         });
+        setEnrollments((prev) =>
+          prev.some((e) => e.courseId === course.id)
+            ? prev
+            : [
+                ...prev,
+                {
+                  id: enrId,
+                  studentUid: account.uid,
+                  programId: course.programId,
+                  courseId: course.id,
+                  curriculumVersion: course.curriculumVersion,
+                  levelCode: course.levelCode,
+                  status: 'active',
+                  progressPercent: 0,
+                  createdAt: Timestamp.now(),
+                  updatedAt: Timestamp.now(),
+                },
+              ]
+        );
       } catch {
         // non-blocking enrollment sync
+      } finally {
+        enrollingCourseIdsRef.current.delete(course.id);
       }
     }
     setActiveLesson(lesson);
@@ -374,44 +468,82 @@ export function StudentPortal({
     }
   };
 
+  const handleAssignmentFileChange = async (
+    asg: Assignment,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingAttachment(true);
+    setAttachmentProgress(0);
+    setAttachmentError(null);
+    try {
+      const uploaded = await uploadAssignmentAttachment(
+        file,
+        account.uid,
+        asg.teacherUid,
+        asg.id,
+        lang,
+        (pct) => setAttachmentProgress(pct)
+      );
+      setSubmissionAttachment(uploaded);
+      setSubmissionLinkDraft('');
+    } catch (err) {
+      setAttachmentError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر رفع المرفق.'
+          : 'Could not upload file.'
+      );
+    } finally {
+      setUploadingAttachment(false);
+    }
+  };
+
   const handleAssignmentSubmit = async (id: string) => {
     const parsed = assignmentSubmissionSchema.safeParse({ submissionText: submissionDraft });
     if (!parsed.success) {
       notify('Please write at least 5 characters before submitting.', 'error');
       return;
     }
+    const linkTrimmed = submissionLinkDraft.trim();
+    if (linkTrimmed && !isValidExternalAttachmentUrl(linkTrimmed)) {
+      notify(
+        lang === 'ar'
+          ? 'يرجى إدخال رابط خارجي صحيح يبدأ بـ https://'
+          : 'Please enter a valid external link starting with https://',
+        'error'
+      );
+      return;
+    }
     try {
-      await submitAssignment(id, parsed.data.submissionText);
+      await submitAssignment(
+        id,
+        parsed.data.submissionText,
+        submissionAttachment
+          ? {
+              assetId: submissionAttachment.assetId,
+              name: submissionAttachment.name,
+              mimeType: submissionAttachment.mimeType,
+            }
+          : linkTrimmed
+          ? {
+              url: linkTrimmed,
+              name: lang === 'ar' ? 'رابط مرفق خارجي' : 'External link',
+            }
+          : undefined
+      );
       setSubmittingAsgId(null);
       setSubmissionDraft('');
+      setSubmissionAttachment(null);
+      setSubmissionLinkDraft('');
+      setAttachmentError(null);
       await loadData();
       notify(lang === 'ar' ? 'تم تسليم الواجب.' : 'Assignment submitted for review.', 'success');
     } catch {
       notify('Failed to submit assignment.', 'error');
-    }
-  };
-
-  const handleSandboxCheckout = async () => {
-    if (!checkoutPlan) return;
-    setCheckoutBusy(true);
-    try {
-      const res = await runSandboxCheckout({
-        buyerUid: account.uid,
-        studentUid: account.uid,
-        plan: checkoutPlan,
-        couponCode: couponInput,
-      });
-      setCheckoutPlan(null);
-      setCouponInput('');
-      await loadData();
-      notify(
-        `Sandbox payment confirmed (${res.transactionRef}). Access entitlement activated!`,
-        'success'
-      );
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Checkout failed.', 'error');
-    } finally {
-      setCheckoutBusy(false);
     }
   };
 
@@ -864,13 +996,23 @@ export function StudentPortal({
                       const lp = progress.find((p) => p.lessonId === lesson.id);
                       const isDone = lp?.status === 'completed';
                       const isCurrent = nextLesson?.id === lesson.id && !isDone;
+                      const isLocked = !hasFullCourseAccess && !lesson.isFreePreview;
                       return (
                         <LearningPathStep
                           key={lesson.id}
                           index={idx}
                           title={lang === 'ar' ? lesson.titleAr : lesson.titleEn}
-                          meta={lp ? `${lp.bestScore}%` : `${lesson.estimatedMinutes ?? 15}m`}
+                          meta={
+                            isLocked
+                              ? lang === 'ar'
+                                ? 'مقفول'
+                                : 'Locked'
+                              : lp
+                              ? `${lp.bestScore}%`
+                              : `${lesson.estimatedMinutes ?? 15}m`
+                          }
                           state={isDone ? 'completed' : isCurrent ? 'current' : 'upcoming'}
+                          locked={isLocked}
                           isLast={idx === learningPathSlice.length - 1}
                           onClick={() => void handleOpenLesson(lesson)}
                         />
@@ -906,7 +1048,7 @@ export function StudentPortal({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setBookModalOpen(true)}
+                        onClick={openBookLiveModal}
                       >
                         {lang === 'ar' ? 'حجز حصة' : 'Book Class'}
                       </Button>
@@ -981,6 +1123,40 @@ export function StudentPortal({
           {/* COURSES & CURRICULUM TAB */}
           {tab === 'courses' && (
             <div className="space-y-8">
+              {!hasFullCourseAccess && !isChild && (
+                <Alert
+                  tone={pendingPaymentOrder ? 'info' : 'warning'}
+                  title={
+                    pendingPaymentOrder
+                      ? lang === 'ar'
+                        ? `لديك طلب دفع قيد المراجعة (${pendingPaymentOrder.orderNumber})`
+                        : `Payment pending review (${pendingPaymentOrder.orderNumber})`
+                      : lang === 'ar'
+                      ? 'الدرس الأول من كل دورة متاح مجاناً للتجربة'
+                      : 'Lesson 1 of each course is a free preview'
+                  }
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+                    <span>
+                      {pendingPaymentOrder
+                        ? lang === 'ar'
+                          ? 'سيتم فتح جميع الدروس تلقائياً فور اعتماد الإدارة المالية لطلبك.'
+                          : 'All lessons will unlock automatically once finance approves your order.'
+                        : lang === 'ar'
+                        ? 'اشترك في إحدى الباقات لفتح جميع الدروس، تصحيح الواجبات، وحجز الحصص المباشرة.'
+                        : 'Subscribe to a plan to unlock all lessons, teacher feedback, and live classes.'}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setTab('billing')}
+                    >
+                      {lang === 'ar' ? 'عرض الباقات والاشتراك' : 'View Plans & Subscribe'}
+                    </Button>
+                  </div>
+                </Alert>
+              )}
+
               {displayPrograms.map((program) => {
                 const progCourses = displayCourses.filter((c) => c.programId === program.id);
                 return (
@@ -1007,6 +1183,7 @@ export function StudentPortal({
                             course={course}
                             lessons={courseLessons}
                             progressList={progress}
+                            hasFullAccess={hasFullCourseAccess}
                             onSelectLesson={(lesson) => void handleOpenLesson(lesson)}
                           />
                         );
@@ -1025,7 +1202,7 @@ export function StudentPortal({
                 <h2 className="text-lg font-semibold text-academy-navy tracking-tight">
                   {t.liveClasses}
                 </h2>
-                <Button variant="secondary" size="sm" onClick={() => setBookModalOpen(true)}>
+                <Button variant="secondary" size="sm" onClick={openBookLiveModal}>
                   <Calendar className="w-4 h-4" />
                   <span>{lang === 'ar' ? 'حجز حصة جديدة' : 'Book Live Class'}</span>
                 </Button>
@@ -1041,7 +1218,7 @@ export function StudentPortal({
                       : 'Book a 1-to-1 or small group Modern Standard Arabic session in your local timezone.'
                   }
                   action={
-                    <Button variant="secondary" size="sm" onClick={() => setBookModalOpen(true)}>
+                    <Button variant="secondary" size="sm" onClick={openBookLiveModal}>
                       {lang === 'ar' ? 'احجز الآن' : 'Book Your First Class'}
                     </Button>
                   }
@@ -1204,6 +1381,14 @@ export function StudentPortal({
                       <p className="text-sm text-academy-muted leading-relaxed">
                         {asg.instructions}
                       </p>
+                      {(asg.attachmentAssetId || asg.attachmentUrl) && (
+                        <AttachmentPreview
+                          assetId={asg.attachmentAssetId}
+                          url={asg.attachmentUrl}
+                          name={asg.attachmentName}
+                          mimeType={asg.attachmentMime}
+                        />
+                      )}
                       {asg.teacherFeedback && (
                         <Alert tone="success" title="Educator Feedback">
                           {asg.teacherFeedback}
@@ -1216,20 +1401,102 @@ export function StudentPortal({
                               rows={3}
                               value={submissionDraft}
                               onChange={(e) => setSubmissionDraft(e.target.value)}
-                              placeholder="Write your Arabic answer here…"
+                              placeholder={
+                                lang === 'ar'
+                                  ? 'اكتب إجابتك باللغة العربية هنا…'
+                                  : 'Write your Arabic answer here…'
+                              }
                               className="font-arabic-content text-base"
                             />
+                            <div className="space-y-2.5">
+                              <input
+                                ref={asgFileInputRef}
+                                type="file"
+                                accept="application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/wav,audio/mp4,audio/webm,audio/ogg"
+                                className="hidden"
+                                onChange={(e) => void handleAssignmentFileChange(asg, e)}
+                              />
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={uploadingAttachment}
+                                  onClick={() => asgFileInputRef.current?.click()}
+                                >
+                                  <Paperclip className="w-3.5 h-3.5" />
+                                  <span>
+                                    {uploadingAttachment
+                                      ? `${attachmentProgress}%`
+                                      : lang === 'ar'
+                                      ? 'إرفاق ملف (صورة / صوت / PDF)'
+                                      : 'Attach File (Image / Audio / PDF)'}
+                                  </span>
+                                </Button>
+                                <span className="text-[11px] text-academy-subtle">
+                                  {lang === 'ar'
+                                    ? 'الصور تُضغط تلقائياً · الصوت/PDF حتى 650 KB'
+                                    : 'Photos auto-compress · Audio/PDF up to 650 KB'}
+                                </span>
+                              </div>
+                              {uploadingAttachment && (
+                                <div className="w-full h-1.5 rounded-full bg-academy-border overflow-hidden">
+                                  <div
+                                    className="h-full bg-academy-emerald transition-all duration-150"
+                                    style={{ width: `${attachmentProgress}%` }}
+                                  />
+                                </div>
+                              )}
+                              {attachmentError && (
+                                <p className="text-xs text-academy-error">{attachmentError}</p>
+                              )}
+                              {submissionAttachment ? (
+                                <div className="flex items-center justify-between gap-2 rounded-[10px] border border-academy-emerald/30 bg-academy-emerald/5 px-3 py-2 text-xs text-academy-navy">
+                                  <span className="truncate font-medium">
+                                    {submissionAttachment.name}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={lang === 'ar' ? 'إزالة المرفق' : 'Remove attachment'}
+                                    onClick={() => setSubmissionAttachment(null)}
+                                    className="text-academy-subtle hover:text-academy-error cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-2">
+                                  <Link2 className="w-3.5 h-3.5 text-academy-subtle shrink-0" />
+                                  <Input
+                                    placeholder={
+                                      lang === 'ar'
+                                        ? 'أو ألصق رابط Google Drive للملفات الكبيرة (https://...)'
+                                        : 'Or paste a Google Drive link for larger files (https://...)'
+                                    }
+                                    value={submissionLinkDraft}
+                                    onChange={(e) => setSubmissionLinkDraft(e.target.value)}
+                                    className="text-xs font-mono"
+                                  />
+                                </div>
+                              )}
+                            </div>
                             <div className="flex gap-2 justify-end">
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => setSubmittingAsgId(null)}
+                                onClick={() => {
+                                  setSubmittingAsgId(null);
+                                  setSubmissionAttachment(null);
+                                  setSubmissionLinkDraft('');
+                                  setAttachmentError(null);
+                                }}
                               >
                                 {t.cancel}
                               </Button>
                               <Button
                                 size="sm"
                                 variant="secondary"
+                                disabled={uploadingAttachment}
                                 onClick={() => handleAssignmentSubmit(asg.id)}
                               >
                                 {t.submit}
@@ -1241,7 +1508,12 @@ export function StudentPortal({
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setSubmittingAsgId(asg.id)}
+                              onClick={() => {
+                                setSubmittingAsgId(asg.id);
+                                setSubmissionAttachment(null);
+                                setSubmissionLinkDraft('');
+                                setAttachmentError(null);
+                              }}
                             >
                               {lang === 'ar' ? 'تسليم الإجابة' : 'Submit Work'}
                             </Button>
@@ -1462,35 +1734,63 @@ export function StudentPortal({
 
           {/* SUPPORT TAB */}
           {tab === 'support' && (
-            <Card className="max-w-xl">
-              <form onSubmit={handleCreateTicket} className="space-y-5">
+            <div className="space-y-6 max-w-2xl">
+              <Card>
+                <form onSubmit={handleCreateTicket} className="space-y-5">
+                  <div className="space-y-1">
+                    <h2 className="text-lg font-semibold text-academy-navy tracking-tight">
+                      {lang === 'ar' ? 'طلب دعم فني أو أكاديمي' : 'Contact Academy Support'}
+                    </h2>
+                    <p className="text-xs text-academy-subtle">
+                      {lang === 'ar'
+                        ? 'يرد فريق الدعم الأكاديمي على استفسارات الجدول والمناهج والحساب.'
+                        : 'Our academic support team responds to schedule, curriculum, and account requests.'}
+                    </p>
+                  </div>
+                  <Input
+                    label={lang === 'ar' ? 'الموضوع' : 'Subject'}
+                    type="text"
+                    value={ticketSubject}
+                    onChange={(e) => setTicketSubject(e.target.value)}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'استفسار عن موعد حصة أو المنهج…'
+                        : 'Schedule question, curriculum help…'
+                    }
+                  />
+                  <Textarea
+                    label={lang === 'ar' ? 'الرسالة' : 'Message'}
+                    rows={4}
+                    value={ticketMessage}
+                    onChange={(e) => setTicketMessage(e.target.value)}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'اكتب تفاصيل طلبك لنساعدك سريعاً…'
+                        : 'Describe how we can help…'
+                    }
+                  />
+                  <Button type="submit" disabled={ticketBusy}>
+                    {ticketBusy ? t.loading : t.submit}
+                  </Button>
+                </form>
+              </Card>
+
+              <Card className="space-y-4">
                 <div className="space-y-1">
                   <h2 className="text-lg font-semibold text-academy-navy tracking-tight">
-                    {lang === 'ar' ? 'طلب دعم فني أو أكاديمي' : 'Contact Academy Support'}
+                    {lang === 'ar'
+                      ? 'الانضمام كمعلم أو كادر إداري'
+                      : 'Apply as Teacher or Academy Staff'}
                   </h2>
                   <p className="text-xs text-academy-subtle">
-                    Our academic support team responds to schedule, curriculum, and account requests.
+                    {lang === 'ar'
+                      ? 'قدّم طلبك هنا وسيراجعه مدير الأكاديمية لترقية حسابك إلى الدور المناسب.'
+                      : 'Submit your background and our admin will review and promote your account role.'}
                   </p>
                 </div>
-                <Input
-                  label="Subject"
-                  type="text"
-                  value={ticketSubject}
-                  onChange={(e) => setTicketSubject(e.target.value)}
-                  placeholder="Schedule question, curriculum help…"
-                />
-                <Textarea
-                  label="Message"
-                  rows={4}
-                  value={ticketMessage}
-                  onChange={(e) => setTicketMessage(e.target.value)}
-                  placeholder="Describe how we can help…"
-                />
-                <Button type="submit" disabled={ticketBusy}>
-                  {ticketBusy ? t.loading : t.submit}
-                </Button>
-              </form>
-            </Card>
+                <StaffApplicationForm account={account} compact />
+              </Card>
+            </div>
           )}
         </div>
       )}
@@ -1575,48 +1875,102 @@ export function StudentPortal({
         </form>
       </Modal>
 
-      {/* Sandbox Checkout Modal */}
+      {/* Subscription / Upgrade Prompt Modal */}
       <Modal
-        open={checkoutPlan !== null}
-        onClose={() => setCheckoutPlan(null)}
-        title="Sandbox Checkout"
+        open={upgradePrompt !== null}
+        onClose={() => setUpgradePrompt(null)}
+        title={
+          upgradePrompt === 'live_class'
+            ? lang === 'ar'
+              ? 'الحصص المباشرة تتطلب باقة مفعّلة'
+              : 'Live Classes Require a Plan'
+            : lang === 'ar'
+            ? 'افتح جميع الدروس باشتراكك'
+            : 'Unlock All Lessons'
+        }
       >
-        {checkoutPlan && (
-          <div className="space-y-5">
-            <Alert tone="warning">
-              Isolated Sandbox Payment Adapter — no real card or bank charge will occur.
-            </Alert>
-            <div className="space-y-1">
-              <div className="font-semibold text-academy-navy">{checkoutPlan.nameEn}</div>
-              <div className="text-3xl font-mono tabular-nums font-semibold text-academy-emerald">
-                ${checkoutPlan.priceUsd} USD
-              </div>
-            </div>
-            <Input
-              label="Optional Coupon"
-              hint="WELCOME10 or FAMILY15"
-              type="text"
-              value={couponInput}
-              onChange={(e) => setCouponInput(e.target.value)}
-              placeholder="WELCOME10"
-              className="font-mono uppercase"
-            />
-            <div className="pt-3 border-t border-academy-border flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setCheckoutPlan(null)}>
-                {t.cancel}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={checkoutBusy}
-                onClick={handleSandboxCheckout}
-              >
-                {checkoutBusy ? 'Verifying…' : 'Confirm Sandbox Payment'}
-              </Button>
-            </div>
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 leading-relaxed">
+            <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+            <span>
+              {upgradePrompt === 'live_class'
+                ? lang === 'ar'
+                  ? 'حجز الحصص المباشرة مع المعلمين متاح ضمن الباقات التي تتضمن رصيد حصص مباشرة (الخطة الموجهة، الحصص الفردية، أو شراء مستوى كامل).'
+                  : 'Booking live sessions requires a plan that includes live class credits (Guided Study, Private 1-to-1, or Complete Level).'
+                : lang === 'ar'
+                ? 'أنهيت استكشاف الدرس المجاني! اختر باقة الاشتراك المناسبة لك لفتح جميع دروس المنهج وحفظ تقدمك والحصول على تقييم المعلم.'
+                : 'You have reached paid curriculum content. Choose a subscription plan to unlock every lesson, teacher review, and progress tracking.'}
+            </span>
           </div>
-        )}
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            {displayPlans
+              .filter((p) => (upgradePrompt === 'live_class' ? (p.liveCreditsMonthly ?? 0) > 0 : true))
+              .map((plan) => (
+                <div
+                  key={plan.id}
+                  className="rounded-xl border border-academy-border bg-white p-3.5 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-semibold text-academy-navy">
+                      {lang === 'ar' ? plan.nameAr : plan.nameEn}
+                    </div>
+                    <div className="text-xs text-academy-subtle">
+                      {(plan.liveCreditsMonthly ?? 0) > 0
+                        ? lang === 'ar'
+                          ? `${plan.liveCreditsMonthly} حصص مباشرة شهرياً`
+                          : `${plan.liveCreditsMonthly} live classes / mo`
+                        : lang === 'ar'
+                        ? 'تعلم ذاتي لكل الدروس'
+                        : 'Self-paced all lessons'}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-academy-border">
+                    <span className="font-mono font-bold text-base text-academy-emerald">
+                      ${plan.priceUsd}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setUpgradePrompt(null);
+                        setCheckoutPlan(plan);
+                      }}
+                    >
+                      {lang === 'ar' ? 'اختر الباقة' : 'Subscribe'}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+          </div>
+
+          <div className="pt-2 border-t border-academy-border flex justify-between items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setUpgradePrompt(null);
+                setTab('billing');
+              }}
+            >
+              {lang === 'ar' ? 'صفحة الفواتير والباقات' : 'View Billing Page'}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setUpgradePrompt(null)}>
+              {t.cancel}
+            </Button>
+          </div>
+        </div>
       </Modal>
+
+      {/* Shared Checkout Modal */}
+      <CheckoutModal
+        open={checkoutPlan !== null}
+        plan={checkoutPlan}
+        account={account}
+        studentUid={account.uid}
+        onClose={() => setCheckoutPlan(null)}
+        onCompleted={loadData}
+      />
 
       {/* Sandbox Virtual Classroom */}
       <SandboxClassroomModal

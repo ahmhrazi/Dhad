@@ -146,6 +146,21 @@ export interface PublicTeacher {
   status: 'active' | 'inactive';
 }
 
+export interface Testimonial {
+  id: string;
+  authorName: string;
+  roleEn: string;
+  roleAr: string;
+  quoteEn: string;
+  quoteAr: string;
+  location?: string;
+  rating: number;
+  featured?: boolean;
+  status: 'published' | 'draft';
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
 export interface Enrollment {
   id: string;
   studentUid: string;
@@ -182,10 +197,28 @@ export interface Assignment {
   dueAt?: string;
   status: 'assigned' | 'submitted' | 'graded';
   submissionText?: string;
+  attachmentAssetId?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  attachmentMime?: string;
   grade?: number;
   teacherFeedback?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
+}
+
+export interface MediaAsset {
+  id: string;
+  ownerUid: string;
+  teacherUid?: string;
+  assignmentId?: string;
+  orderId?: string;
+  kind: 'assignment_attachment' | 'payment_receipt';
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl: string;
+  createdAt: Timestamp | null;
 }
 
 export interface Booking {
@@ -227,10 +260,22 @@ export interface Plan {
   status: 'active' | 'archived';
 }
 
+export type PaymentProviderId =
+  | 'sandbox_adapter'
+  | 'stripe'
+  | 'moyasar'
+  | 'tap'
+  | 'paypal'
+  | 'bank_transfer';
+
+export type PaymentMethod = 'online_card' | 'bank_transfer' | 'sandbox';
+
 export interface Order {
   id: string;
   orderNumber: string;
   buyerUid: string;
+  buyerEmail?: string;
+  buyerName?: string;
   studentUid: string;
   planId: string;
   planName?: string;
@@ -239,10 +284,30 @@ export interface Order {
   totalUsd: number;
   couponCode?: string;
   currency: string;
-  provider?: 'sandbox_adapter';
+  provider?: PaymentProviderId;
+  paymentMethod?: PaymentMethod;
+  paymentRef?: string;
+  receiptAssetId?: string;
+  receiptName?: string;
+  receiptMime?: string;
+  adminNote?: string;
+  gatewayVerified?: boolean;
   idempotencyKey: string;
   status: 'pending' | 'paid' | 'refunded' | 'cancelled';
   createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface PaymentSettings {
+  id: 'default';
+  bankTransferEnabled: boolean;
+  bankName?: string;
+  accountHolder?: string;
+  ibanOrAccount?: string;
+  walletNote?: string;
+  onlineEnabled: boolean;
+  onlineGatewayLabel?: 'tbd' | 'stripe' | 'moyasar' | 'tap' | 'paypal';
+  sandboxFallbackEnabled: boolean;
   updatedAt: Timestamp | null;
 }
 
@@ -311,6 +376,43 @@ export interface SupportTicket {
   updatedAt: Timestamp | null;
 }
 
+export type RoleRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export type RequestableStaffRole =
+  | 'teacher'
+  | 'academic_manager'
+  | 'academic_supervisor'
+  | 'content_manager'
+  | 'support_agent'
+  | 'finance_manager';
+
+export const REQUESTABLE_STAFF_ROLES: RequestableStaffRole[] = [
+  'teacher',
+  'academic_supervisor',
+  'academic_manager',
+  'content_manager',
+  'support_agent',
+  'finance_manager',
+];
+
+export interface RoleRequest {
+  id: string;
+  requesterUid: string;
+  requesterEmail: string;
+  requesterName: string;
+  requestedRole: RequestableStaffRole;
+  qualification?: string;
+  experienceYears?: number;
+  languages?: string;
+  bio?: string;
+  status: RoleRequestStatus;
+  adminNote?: string;
+  reviewedByUid?: string;
+  reviewedAt?: Timestamp | null;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
 /* ---------------- Interactive Learning Engine Types ---------------- */
 
 export interface VocabularyCard {
@@ -365,6 +467,22 @@ export interface PlacementQuestion {
 export const supportTicketInputSchema = z.object({
   subject: z.string().trim().min(3).max(160),
   message: z.string().trim().min(10).max(1500),
+});
+
+export const roleRequestInputSchema = z.object({
+  requesterName: z.string().trim().min(2).max(120),
+  requestedRole: z.enum([
+    'teacher',
+    'academic_manager',
+    'academic_supervisor',
+    'content_manager',
+    'support_agent',
+    'finance_manager',
+  ]),
+  qualification: z.string().trim().max(200).optional(),
+  experienceYears: z.number().min(0).max(60).optional(),
+  languages: z.string().trim().max(200).optional(),
+  bio: z.string().trim().max(800).optional(),
 });
 
 export const childProfileInputSchema = z.object({
@@ -434,7 +552,7 @@ export const teacherInputSchema = z.object({
   languages: z.array(z.string()).max(10).optional(),
   ageGroups: z.array(z.string()).max(5).optional(),
   levels: z.array(z.string()).max(10).optional(),
-  avatarUrl: z.string().trim().max(300).optional(),
+  avatarUrl: z.string().trim().max(95000).optional(),
   status: z.enum(['active', 'inactive']),
 });
 
@@ -450,6 +568,18 @@ export const planInputSchema = z.object({
   targetAudienceEn: z.string().trim().max(160).optional(),
   targetAudienceAr: z.string().trim().max(160).optional(),
   status: z.enum(['active', 'archived']),
+});
+
+export const testimonialInputSchema = z.object({
+  authorName: z.string().trim().min(2).max(100),
+  roleEn: z.string().trim().min(2).max(100),
+  roleAr: z.string().trim().min(2).max(100),
+  quoteEn: z.string().trim().min(5).max(420),
+  quoteAr: z.string().trim().min(5).max(420),
+  location: z.string().trim().max(80).optional(),
+  rating: z.number().min(1).max(5),
+  featured: z.boolean().optional(),
+  status: z.enum(['published', 'draft']),
 });
 
 export const couponCodes: Record<string, number> = {

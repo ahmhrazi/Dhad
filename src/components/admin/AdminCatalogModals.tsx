@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Trash2, Upload } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { ACADEMY_IMAGES } from '@/src/data/seedCatalog';
+import { prepareTeacherAvatar } from '@/src/services/storageService';
 import {
   CEFR_LEVELS,
   type CefrLevel,
@@ -10,6 +11,7 @@ import {
   type Plan,
   type Program,
   type PublicTeacher,
+  type Testimonial,
 } from '@/src/types/academy';
 import { Button, Modal } from '@/src/components/ui/AcademyUI';
 import { Input, Select, Textarea } from '@/src/components/ui/FormPrimitives';
@@ -891,6 +893,33 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
   const [avatarUrl, setAvatarUrl] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
   const [busy, setBusy] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarProgress, setAvatarProgress] = useState(0);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingAvatar(true);
+    setAvatarProgress(0);
+    setAvatarError(null);
+    try {
+      const uploaded = await prepareTeacherAvatar(file, lang, (pct) => setAvatarProgress(pct));
+      if (uploaded.url) setAvatarUrl(uploaded.url);
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر رفع الصورة.'
+          : 'Could not upload image.'
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -1101,11 +1130,62 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
           </div>
         </div>
 
-        <div className="space-y-2">
-          <div className="text-xs font-medium text-academy-navy">
-            {lang === 'ar' ? 'صورة المعلم (رابط أو اختيار جاهز)' : 'Portrait (Preset or URL)'}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-medium text-academy-navy">
+              {lang === 'ar'
+                ? 'صورة المعلم (رفع صورة أو اختيار جاهز)'
+                : 'Portrait (Upload, Preset, or URL)'}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => void handleAvatarFileChange(e)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {uploadingAvatar
+                    ? `${avatarProgress}%`
+                    : lang === 'ar'
+                    ? 'رفع من الجهاز'
+                    : 'Upload Photo'}
+                </span>
+              </Button>
+            </div>
           </div>
+          {uploadingAvatar && (
+            <div className="w-full h-1.5 rounded-full bg-academy-border overflow-hidden">
+              <div
+                className="h-full bg-academy-emerald transition-all duration-150"
+                style={{ width: `${avatarProgress}%` }}
+              />
+            </div>
+          )}
+          {avatarError && (
+            <p className="text-xs text-academy-error">{avatarError}</p>
+          )}
           <div className="flex flex-wrap items-center gap-2.5">
+            {avatarUrl && !PORTRAIT_PRESETS.some((p) => p.url === avatarUrl) && (
+              <div className="flex items-center gap-2 p-1.5 pe-3 rounded-[10px] border border-academy-emerald bg-academy-emerald/10 text-xs text-academy-navy font-medium">
+                <img
+                  src={avatarUrl}
+                  alt=""
+                  className="w-7 h-7 rounded-[6px] object-cover object-top"
+                  referrerPolicy="no-referrer"
+                />
+                <span>{lang === 'ar' ? 'الصورة المختارة' : 'Selected'}</span>
+              </div>
+            )}
             {PORTRAIT_PRESETS.map((preset) => (
               <button
                 key={preset.url}
@@ -1130,10 +1210,26 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
           <Input
             id="tch-avatar"
             placeholder="https://... or /src/assets/images/..."
-            value={avatarUrl}
+            value={avatarUrl.startsWith('data:') ? '' : avatarUrl}
             onChange={(e) => setAvatarUrl(e.target.value)}
             className="text-xs font-mono"
           />
+          {avatarUrl.startsWith('data:') && (
+            <div className="flex items-center justify-between text-[11px] text-academy-emerald">
+              <span>
+                {lang === 'ar'
+                  ? 'تم ضغط الصورة وتجهيزها للحفظ المباشر مجاناً.'
+                  : 'Image compressed and ready to save directly for free.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAvatarUrl('')}
+                className="text-academy-subtle hover:text-academy-error underline cursor-pointer"
+              >
+                {lang === 'ar' ? 'إزالة' : 'Remove'}
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
@@ -1377,6 +1473,227 @@ export function PlanFormModal({ open, onClose, editing, onSubmit }: PlanFormModa
               : lang === 'ar'
               ? 'إضافة الباقة'
               : 'Create Plan'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* -------------------- Testimonial Modal (Create / Edit) -------------------- */
+
+export interface TestimonialFormValues {
+  authorName: string;
+  roleEn: string;
+  roleAr: string;
+  quoteEn: string;
+  quoteAr: string;
+  location?: string;
+  rating: number;
+  featured: boolean;
+  status: 'published' | 'draft';
+}
+
+interface TestimonialFormModalProps {
+  open: boolean;
+  onClose: () => void;
+  editing: Testimonial | null;
+  onSubmit: (values: TestimonialFormValues) => Promise<void>;
+}
+
+export function TestimonialFormModal({
+  open,
+  onClose,
+  editing,
+  onSubmit,
+}: TestimonialFormModalProps) {
+  const { lang } = useI18n();
+  const [authorName, setAuthorName] = useState('');
+  const [roleEn, setRoleEn] = useState('');
+  const [roleAr, setRoleAr] = useState('');
+  const [quoteEn, setQuoteEn] = useState('');
+  const [quoteAr, setQuoteAr] = useState('');
+  const [location, setLocation] = useState('');
+  const [rating, setRating] = useState('5');
+  const [featured, setFeatured] = useState(false);
+  const [status, setStatus] = useState<'published' | 'draft'>('published');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (editing) {
+      setAuthorName(editing.authorName);
+      setRoleEn(editing.roleEn);
+      setRoleAr(editing.roleAr);
+      setQuoteEn(editing.quoteEn);
+      setQuoteAr(editing.quoteAr);
+      setLocation(editing.location || '');
+      setRating(String(editing.rating ?? 5));
+      setFeatured(Boolean(editing.featured));
+      setStatus(editing.status);
+    } else {
+      setAuthorName('');
+      setRoleEn('');
+      setRoleAr('');
+      setQuoteEn('');
+      setQuoteAr('');
+      setLocation('');
+      setRating('5');
+      setFeatured(false);
+      setStatus('published');
+    }
+  }, [open, editing]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await onSubmit({
+        authorName: authorName.trim(),
+        roleEn: roleEn.trim(),
+        roleAr: roleAr.trim(),
+        quoteEn: quoteEn.trim(),
+        quoteAr: quoteAr.trim(),
+        location: location.trim() || undefined,
+        rating: Math.max(1, Math.min(5, Number(rating) || 5)),
+        featured,
+        status,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={
+        editing
+          ? lang === 'ar'
+            ? 'تعديل شهادة ولي الأمر / المتعلم'
+            : 'Edit Family / Learner Testimonial'
+          : lang === 'ar'
+          ? 'إضافة شهادة جديدة للموقع'
+          : 'Add New Testimonial'
+      }
+      maxWidth="max-w-2xl"
+    >
+      <form onSubmit={handleSave} className="space-y-4">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Input
+            id="tst-author"
+            label={lang === 'ar' ? 'اسم ولي الأمر أو المتعلم' : 'Author Name'}
+            placeholder={lang === 'ar' ? 'مثال: أم عمر / د. لينا' : 'e.g., Umm Omar / Dr. Lina'}
+            value={authorName}
+            onChange={(e) => setAuthorName(e.target.value)}
+            required
+          />
+          <Input
+            id="tst-location"
+            label={lang === 'ar' ? 'المدينة / الدولة (اختياري)' : 'City / Country (optional)'}
+            placeholder={lang === 'ar' ? 'مثال: لندن، المملكة المتحدة' : 'e.g., London, UK'}
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Input
+            id="tst-role-en"
+            label={lang === 'ar' ? 'الصفة (إنجليزي)' : 'Role / Context (English)'}
+            placeholder="Parent of 9-Year-Old · London"
+            value={roleEn}
+            onChange={(e) => setRoleEn(e.target.value)}
+            required
+          />
+          <Input
+            id="tst-role-ar"
+            label={lang === 'ar' ? 'الصفة (عربي)' : 'Role / Context (Arabic)'}
+            placeholder="والدة طالب (٩ سنوات) · لندن"
+            value={roleAr}
+            onChange={(e) => setRoleAr(e.target.value)}
+            dir="rtl"
+            className="font-arabic-content"
+            required
+          />
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Textarea
+            id="tst-quote-en"
+            label={lang === 'ar' ? 'النص بالإنجليزية' : 'Quote (English)'}
+            value={quoteEn}
+            onChange={(e) => setQuoteEn(e.target.value)}
+            rows={4}
+            maxLength={420}
+            required
+          />
+          <Textarea
+            id="tst-quote-ar"
+            label={lang === 'ar' ? 'النص بالعربية' : 'Quote (Arabic)'}
+            value={quoteAr}
+            onChange={(e) => setQuoteAr(e.target.value)}
+            dir="rtl"
+            className="font-arabic-content"
+            rows={4}
+            maxLength={420}
+            required
+          />
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Select
+            id="tst-rating"
+            label={lang === 'ar' ? 'التقييم' : 'Rating'}
+            value={rating}
+            onChange={(e) => setRating(e.target.value)}
+          >
+            <option value="5">5 / 5</option>
+            <option value="4">4 / 5</option>
+            <option value="3">3 / 5</option>
+          </Select>
+          <Select
+            id="tst-status"
+            label={lang === 'ar' ? 'حالة النشر' : 'Status'}
+            value={status}
+            onChange={(e) => setStatus(e.target.value as 'published' | 'draft')}
+          >
+            <option value="published">{lang === 'ar' ? 'منشور على الرئيسية' : 'Published'}</option>
+            <option value="draft">{lang === 'ar' ? 'مسودة (مخفي)' : 'Draft'}</option>
+          </Select>
+        </div>
+
+        <label className="flex items-center gap-2.5 text-xs font-medium text-academy-navy cursor-pointer">
+          <input
+            type="checkbox"
+            checked={featured}
+            onChange={(e) => setFeatured(e.target.checked)}
+            className="rounded accent-academy-emerald w-4 h-4"
+          />
+          <span>
+            {lang === 'ar'
+              ? 'تمييز هذه الشهادة في الموضع الرئيسي بالصفحة'
+              : 'Highlight as featured story on homepage'}
+          </span>
+        </label>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={busy}>
+            {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+          </Button>
+          <Button type="submit" variant="secondary" size="sm" disabled={busy}>
+            {busy
+              ? lang === 'ar'
+                ? 'جارٍ الحفظ...'
+                : 'Saving...'
+              : editing
+              ? lang === 'ar'
+                ? 'حفظ التعديلات'
+                : 'Save Testimonial'
+              : lang === 'ar'
+              ? 'نشر الشهادة'
+              : 'Create Testimonial'}
           </Button>
         </div>
       </form>

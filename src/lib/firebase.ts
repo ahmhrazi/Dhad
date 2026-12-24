@@ -7,7 +7,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
-  getFirestore,
+  initializeFirestore,
   collection,
   getDocs,
   limit,
@@ -17,18 +17,26 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = initializeFirestore(
+  app,
+  { experimentalAutoDetectLongPolling: true },
+  firebaseConfig.firestoreDatabaseId
+);
 export const auth = getAuth(app);
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+let lastSignOutAtMs = 0;
+
 export async function signInWithGoogle(): Promise<User> {
+  lastSignOutAtMs = 0;
   const credential = await signInWithPopup(auth, googleProvider);
   return credential.user;
 }
 
 export async function logOut(): Promise<void> {
+  lastSignOutAtMs = Date.now();
   await firebaseSignOut(auth);
 }
 
@@ -66,8 +74,9 @@ export function handleFirestoreError(
   path: string | null
 ): never {
   const currentUser = auth.currentUser;
+  const errMessage = error instanceof Error ? error.message : String(error);
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: errMessage,
     operationType,
     path,
     authInfo: {
@@ -85,7 +94,14 @@ export function handleFirestoreError(
         })) ?? [],
     },
   };
-  console.error('Firestore Error:', JSON.stringify(errInfo));
+  const abortedBySignOut =
+    !currentUser &&
+    lastSignOutAtMs > 0 &&
+    Date.now() - lastSignOutAtMs < 4000 &&
+    errMessage.toLowerCase().includes('permission');
+  if (!abortedBySignOut) {
+    console.error('Firestore Error:', JSON.stringify(errInfo));
+  }
   throw new Error(JSON.stringify(errInfo));
 }
 

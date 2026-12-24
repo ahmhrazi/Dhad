@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Eraser, Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Eraser, ExternalLink, PenLine, PhoneOff, Video } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
+import { videoProvider } from '@/src/lib/adapters';
 import type { Booking } from '@/src/types/academy';
 import { Button } from '@/src/components/ui/AcademyUI';
-import { Avatar } from '@/src/components/ui/FormPrimitives';
 
 interface SandboxClassroomModalProps {
   booking: Booking | null;
@@ -14,8 +14,8 @@ interface SandboxClassroomModalProps {
 
 const PEN_COLORS = [
   { label: 'Navy', value: '#14243A' },
-  { label: 'Emerald', value: '#167C70' },
-  { label: 'Gold', value: '#B48A3E' },
+  { label: 'Emerald', value: '#138572' },
+  { label: 'Gold', value: '#E5A024' },
 ];
 
 export function SandboxClassroomModal({
@@ -28,16 +28,29 @@ export function SandboxClassroomModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const [penColor, setPenColor] = useState('#14243A');
-  const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
+  const [activeStage, setActiveStage] = useState<'video' | 'whiteboard'>('video');
   const [notes, setNotes] = useState(
-    'السَّلَامُ عَلَيْكُمْ — Welcome to today’s Modern Standard Arabic live class.\n\nNotes:\n- Practice vowelized reading\n- Form 3 short nominal sentences'
+    'السَّلَامُ عَلَيْكُمْ — أهلاً بك في حصة ضَاد المباشرة.\n\nملاحظات الدرس:\n- التدريب على القراءة بالتشكيل\n- تكوين ٣ جمل بسيطة'
   );
   const [seconds, setSeconds] = useState(0);
+
+  const roomCode = booking?.sessionRoomCode || (booking ? `DHAD-${booking.id.slice(-8).toUpperCase()}` : 'DHAD-LIVE');
+  const jitsiDomain = videoProvider.getDomain();
+
+  const embedUrl = useMemo(
+    () => videoProvider.generateEmbedUrl(roomCode, participantName, lang),
+    [roomCode, participantName, lang]
+  );
+
+  const externalUrl = useMemo(
+    () => videoProvider.generateJoinUrl(roomCode, participantName),
+    [roomCode, participantName]
+  );
 
   useEffect(() => {
     if (!booking) return;
     setSeconds(0);
+    setActiveStage('video');
     const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
   }, [booking]);
@@ -102,136 +115,164 @@ export function SandboxClassroomModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={booking.lessonTitle || 'MSA Live Session'}
-      className="fixed inset-0 z-50 bg-academy-navy/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      aria-label={booking.lessonTitle || 'Dhad Live Session'}
+      className="fixed inset-0 z-50 bg-academy-navy/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5"
     >
-      <div className="animate-gaa-in w-full max-w-5xl bg-academy-surface rounded-[20px] overflow-hidden shadow-[var(--shadow-overlay)] border border-academy-border flex flex-col max-h-[94vh]">
+      <div className="animate-gaa-in w-full max-w-6xl bg-academy-surface rounded-[22px] overflow-hidden shadow-[var(--shadow-overlay)] border border-academy-border flex flex-col max-h-[95vh]">
         {/* Header */}
-        <div className="bg-academy-navy text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-academy-navy text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[11px] text-academy-gold font-mono tabular-nums">
-              Sandbox Classroom · {booking.sessionRoomCode || 'GAA-LIVE'} · {mins}:{secs}
+              {lang === 'ar' ? 'فصل ضَاد المباشر · Jitsi' : 'Dhad Live Classroom · Jitsi'} · {roomCode} · {mins}:{secs}
             </div>
             <h2 className="text-sm sm:text-base font-semibold truncate">
-              {booking.lessonTitle || 'MSA Live Session'}
+              {booking.lessonTitle || (lang === 'ar' ? 'حصة عربية مباشرة' : 'Dhad Live Arabic Session')}
             </h2>
           </div>
-          <div className="text-xs text-white/75 truncate">
-            {participantName} ({roleLabel}) · {booking.teacherName}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="hidden md:inline text-xs text-white/75 truncate">
+              {participantName} ({roleLabel}) · {booking.teacherName}
+            </span>
+            <a
+              href={externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-[10px] px-3 py-1.5 transition-colors whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span>{lang === 'ar' ? 'فتح في نافذة جديدة' : 'Open in New Tab'}</span>
+            </a>
           </div>
         </div>
 
+        {/* Stage Switcher Bar */}
+        <div className="bg-academy-surface border-b border-academy-border px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1.5 bg-academy-surface-muted p-1 rounded-[12px]">
+            <button
+              type="button"
+              onClick={() => setActiveStage('video')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[9px] text-xs font-semibold transition-colors cursor-pointer ${
+                activeStage === 'video'
+                  ? 'bg-academy-surface text-academy-navy shadow-sm'
+                  : 'text-academy-muted hover:text-academy-navy'
+              }`}
+            >
+              <Video className="w-3.5 h-3.5 text-academy-emerald" />
+              <span>{lang === 'ar' ? 'الفيديو المباشر' : 'Live Video'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveStage('whiteboard')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[9px] text-xs font-semibold transition-colors cursor-pointer ${
+                activeStage === 'whiteboard'
+                  ? 'bg-academy-surface text-academy-navy shadow-sm'
+                  : 'text-academy-muted hover:text-academy-navy'
+              }`}
+            >
+              <PenLine className="w-3.5 h-3.5 text-academy-gold" />
+              <span>{lang === 'ar' ? 'لوحة الكتابة' : 'Whiteboard'}</span>
+            </button>
+          </div>
+
+          <span className="text-[11px] text-academy-subtle font-mono">
+            {jitsiDomain}
+          </span>
+        </div>
+
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid lg:grid-cols-12 gap-5 bg-academy-canvas">
-          <div className="lg:col-span-8 space-y-4">
-            <div className="bg-academy-surface border border-academy-border rounded-[16px] overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-academy-border flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-academy-navy">
-                  {lang === 'ar' ? 'لوحة الكتابة التفاعلية' : 'Shared Arabic Whiteboard'}
-                </span>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5">
-                    {PEN_COLORS.map((c) => (
-                      <button
-                        key={c.value}
-                        type="button"
-                        onClick={() => setPenColor(c.value)}
-                        aria-label={`Use ${c.label} pen`}
-                        className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
-                          penColor === c.value ? 'ring-2 ring-offset-1 ring-academy-emerald scale-110' : ''
-                        }`}
-                        style={{ backgroundColor: c.value }}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={clearBoard}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-academy-muted hover:text-academy-navy transition-colors cursor-pointer"
-                  >
-                    <Eraser className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'مسح' : 'Clear'}</span>
-                  </button>
-                </div>
-              </div>
-              <canvas
-                ref={canvasRef}
-                width={800}
-                height={360}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerLeave={handlePointerUp}
-                className="w-full aspect-[16/7] bg-white cursor-crosshair touch-none"
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 grid lg:grid-cols-12 gap-4 bg-academy-canvas">
+          <div className="lg:col-span-9 min-h-[380px] sm:min-h-[480px] flex flex-col">
+            {/* Keep Jitsi mounted so audio/video stays connected while using Whiteboard */}
+            <div
+              className={`flex-1 rounded-[18px] overflow-hidden border border-academy-border bg-[#0F172A] shadow-[var(--shadow-soft)] ${
+                activeStage === 'video' ? 'flex flex-col' : 'hidden'
+              }`}
+            >
+              <iframe
+                title={`Jitsi Meet - ${roomCode}`}
+                src={embedUrl}
+                allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
+                className="w-full h-full min-h-[380px] sm:min-h-[480px] border-0"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-[14px] bg-academy-navy text-white p-4 flex items-center gap-3.5">
-                <Avatar name={booking.teacherName || 'Teacher'} tone="emerald" />
-                <div className="min-w-0">
-                  <div className="text-[11px] text-white/65">
-                    {lang === 'ar' ? 'المعلم (تجريبي)' : 'Educator Feed (Sandbox)'}
-                  </div>
-                  <div className="text-sm font-medium truncate">
-                    {booking.teacherName || 'Assigned Teacher'}
+            {activeStage === 'whiteboard' && (
+              <div className="bg-academy-surface border border-academy-border rounded-[18px] overflow-hidden flex flex-col shadow-[var(--shadow-soft)]">
+                <div className="px-4 py-2.5 border-b border-academy-border flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-academy-navy">
+                    {lang === 'ar'
+                      ? 'لوحة الكتابة التفاعلية (البث الصوتي مستمر)'
+                      : 'Shared Arabic Whiteboard (call stays live)'}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1.5">
+                      {PEN_COLORS.map((c) => (
+                        <button
+                          key={c.value}
+                          type="button"
+                          onClick={() => setPenColor(c.value)}
+                          aria-label={`Use ${c.label} pen`}
+                          className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
+                            penColor === c.value ? 'ring-2 ring-offset-1 ring-academy-emerald scale-110' : ''
+                          }`}
+                          style={{ backgroundColor: c.value }}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearBoard}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-academy-muted hover:text-academy-navy transition-colors cursor-pointer"
+                    >
+                      <Eraser className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'مسح' : 'Clear'}</span>
+                    </button>
                   </div>
                 </div>
+                <canvas
+                  ref={canvasRef}
+                  width={900}
+                  height={460}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerLeave={handlePointerUp}
+                  className="w-full aspect-[16/9] bg-white cursor-crosshair touch-none"
+                />
               </div>
-              <div className="rounded-[14px] bg-academy-navy-light text-white p-4 flex items-center gap-3.5">
-                <Avatar name={participantName} />
-                <div className="min-w-0">
-                  <div className="text-[11px] text-white/65">
-                    {lang === 'ar' ? 'أنت (تجريبي)' : 'Your Feed (Sandbox)'}
-                  </div>
-                  <div className="text-sm font-medium truncate">
-                    {camOn ? participantName : `${participantName} (Camera Off)`}
-                  </div>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
-          <div className="lg:col-span-4 flex flex-col gap-2.5">
+          <div className="lg:col-span-3 flex flex-col gap-2.5">
             <label htmlFor="classroom-notes" className="text-xs font-semibold text-academy-navy">
-              {lang === 'ar' ? 'ملاحظات الحصة المشتركة' : 'Shared Session Notes'}
+              {lang === 'ar' ? 'ملاحظات الحصة' : 'Session Notes'}
             </label>
             <textarea
               id="classroom-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              rows={11}
-              className="flex-1 w-full rounded-[14px] border border-academy-border bg-academy-surface p-4 text-sm leading-relaxed focus:border-academy-emerald focus:outline-none focus:ring-2 focus:ring-academy-emerald/15"
+              rows={12}
+              className="flex-1 w-full rounded-[16px] border border-academy-border bg-academy-surface p-3.5 text-sm leading-relaxed focus:border-academy-emerald focus:outline-none focus:ring-2 focus:ring-academy-emerald/15"
             />
             <p className="text-[11px] text-academy-subtle leading-relaxed">
               {lang === 'ar'
-                ? 'تعمل الغرفة عبر محول فيديو تجريبي معزول لحين ربط مزود البث النهائي.'
-                : 'Runs behind the isolated VideoProvider Sandbox Adapter. No external media stream is invoked.'}
+                ? 'إذا منع المتصفح الكاميرا أو الميكروفون داخل النافذة، اضغط «فتح في نافذة جديدة» بالأعلى للانضمام مباشرة.'
+                : 'If your browser restricts camera/mic inside an embedded frame, click "Open in New Tab" above to join directly.'}
             </p>
           </div>
         </div>
 
         {/* Footer Controls */}
-        <div className="bg-academy-surface border-t border-academy-border px-5 py-3.5 flex flex-wrap items-center justify-center gap-2.5">
-          <Button
-            variant={micOn ? 'outline' : 'danger'}
-            size="sm"
-            onClick={() => setMicOn((v) => !v)}
-          >
-            {micOn ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
-            <span>{micOn ? 'Mic On' : 'Muted'}</span>
-          </Button>
-          <Button
-            variant={camOn ? 'outline' : 'danger'}
-            size="sm"
-            onClick={() => setCamOn((v) => !v)}
-          >
-            {camOn ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
-            <span>{camOn ? 'Cam On' : 'Cam Off'}</span>
-          </Button>
+        <div className="bg-academy-surface border-t border-academy-border px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-academy-subtle">
+            {lang === 'ar'
+              ? 'الاتصال مباشر ومشفّر عبر Jitsi Meet — اضغط المغادرة عند انتهاء الحصة.'
+              : 'Live video powered by Jitsi Meet — click Leave when your lesson finishes.'}
+          </p>
           <Button variant="danger" size="sm" onClick={onClose}>
             <PhoneOff className="w-4 h-4" />
-            <span>{lang === 'ar' ? 'مغادرة الغرفة' : 'Leave Classroom'}</span>
+            <span>{lang === 'ar' ? 'مغادرة الفصل' : 'Leave Classroom'}</span>
           </Button>
         </div>
       </div>

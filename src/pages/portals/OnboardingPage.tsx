@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { GraduationCap, ShieldCheck } from 'lucide-react';
+import { Briefcase, GraduationCap, ShieldCheck } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { createStudentProfile, updateUserOnboarding } from '@/src/services/academyService';
 import { CEFR_LEVELS, type CefrLevel, type LearnerType, type UserAccount } from '@/src/types/academy';
 import { AcademyLogoMark, Button, LanguageToggle, useToast } from '@/src/components/ui/AcademyUI';
 import { Card, Input, Select, Textarea } from '@/src/components/ui/FormPrimitives';
 import { DhadMascot } from '@/src/components/ui/DhadMascot';
+import { StaffApplicationForm } from '@/src/components/roles/StaffApplicationForm';
 
 interface OnboardingPageProps {
   account: UserAccount;
@@ -17,7 +18,8 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
   const { lang, setLang } = useI18n();
   const { notify } = useToast();
   const [step, setStep] = useState(1);
-  const [learnerType, setLearnerType] = useState<LearnerType>('child');
+  const [onboardingChoice, setOnboardingChoice] = useState<'child' | 'adult' | 'staff'>('child');
+  const learnerType: LearnerType = onboardingChoice === 'staff' ? 'none' : onboardingChoice;
   const [displayName, setDisplayName] = useState(account.displayName || '');
   const [nativeLanguage, setNativeLanguage] = useState(account.nativeLanguage || 'English');
   const [timezone, setTimezone] = useState(
@@ -55,6 +57,7 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
         learningGoal: learningGoal.trim() || 'MSA Fluency',
         currentLevel,
         onboardingCompleted: true,
+        promoteToParent: onboardingChoice === 'child' && account.role === 'student',
       });
 
       if (learnerType === 'adult') {
@@ -162,19 +165,19 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-3.5">
+              <div className="grid sm:grid-cols-3 gap-3.5">
                 <button
                   type="button"
-                  onClick={() => setLearnerType('child')}
-                  className={`p-5 rounded-[14px] border text-start transition-all duration-150 cursor-pointer space-y-2 ${
-                    learnerType === 'child'
+                  onClick={() => setOnboardingChoice('child')}
+                  className={`p-4 rounded-[14px] border text-start transition-all duration-150 cursor-pointer space-y-2 ${
+                    onboardingChoice === 'child'
                       ? 'border-academy-emerald bg-academy-emerald/6 shadow-[var(--shadow-soft)]'
                       : 'border-academy-border bg-academy-canvas hover:border-academy-border-strong'
                   }`}
                 >
                   <ShieldCheck
                     className={`w-5 h-5 ${
-                      learnerType === 'child' ? 'text-academy-emerald' : 'text-academy-subtle'
+                      onboardingChoice === 'child' ? 'text-academy-emerald' : 'text-academy-subtle'
                     }`}
                   />
                   <div className="font-semibold text-academy-navy text-sm">
@@ -182,22 +185,22 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
                   </div>
                   <div className="text-xs text-academy-muted leading-relaxed">
                     {lang === 'ar'
-                      ? 'بوابة متابعة للأهل وحماية كاملة دون دفع داخل حساب الطفل.'
-                      : 'Linked child profile with consent & parent oversight.'}
+                      ? 'يتم تفعيل بوابة ولي الأمر تلقائياً مع حماية كاملة للطفل.'
+                      : 'Automatically enables Parent Portal with child consent.'}
                   </div>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLearnerType('adult')}
-                  className={`p-5 rounded-[14px] border text-start transition-all duration-150 cursor-pointer space-y-2 ${
-                    learnerType === 'adult'
+                  onClick={() => setOnboardingChoice('adult')}
+                  className={`p-4 rounded-[14px] border text-start transition-all duration-150 cursor-pointer space-y-2 ${
+                    onboardingChoice === 'adult'
                       ? 'border-academy-emerald bg-academy-emerald/6 shadow-[var(--shadow-soft)]'
                       : 'border-academy-border bg-academy-canvas hover:border-academy-border-strong'
                   }`}
                 >
                   <GraduationCap
                     className={`w-5 h-5 ${
-                      learnerType === 'adult' ? 'text-academy-emerald' : 'text-academy-subtle'
+                      onboardingChoice === 'adult' ? 'text-academy-emerald' : 'text-academy-subtle'
                     }`}
                   />
                   <div className="font-semibold text-academy-navy text-sm">
@@ -207,6 +210,29 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
                     {lang === 'ar'
                       ? 'منهج ذاتي وحصص مباشرة وإدارة اشتراكك.'
                       : 'Goal-driven MSA track with live booking & plans.'}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOnboardingChoice('staff')}
+                  className={`p-4 rounded-[14px] border text-start transition-all duration-150 cursor-pointer space-y-2 ${
+                    onboardingChoice === 'staff'
+                      ? 'border-academy-emerald bg-academy-emerald/6 shadow-[var(--shadow-soft)]'
+                      : 'border-academy-border bg-academy-canvas hover:border-academy-border-strong'
+                  }`}
+                >
+                  <Briefcase
+                    className={`w-5 h-5 ${
+                      onboardingChoice === 'staff' ? 'text-academy-emerald' : 'text-academy-subtle'
+                    }`}
+                  />
+                  <div className="font-semibold text-academy-navy text-sm">
+                    {lang === 'ar' ? 'معلم أو كادر إداري' : 'Teacher or Staff'}
+                  </div>
+                  <div className="text-xs text-academy-muted leading-relaxed">
+                    {lang === 'ar'
+                      ? 'قدّم طلب انضمام لتتم مراجعته وترقيتك من الإدارة.'
+                      : 'Submit a join request for admin review & role approval.'}
                   </div>
                 </button>
               </div>
@@ -236,6 +262,69 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
               <div className="pt-3 border-t border-academy-border flex justify-end">
                 <Button onClick={() => setStep(2)}>
                   {lang === 'ar' ? 'التالي' : 'Continue'}
+                </Button>
+              </div>
+            </div>
+          ) : onboardingChoice === 'staff' ? (
+            <div className="space-y-5">
+              <div className="space-y-1">
+                <h1 className="text-xl font-semibold text-academy-navy tracking-tight">
+                  {lang === 'ar' ? 'طلب انضمام كمعلم أو كادر إداري' : 'Teacher & Staff Application'}
+                </h1>
+                <p className="text-xs text-academy-subtle">
+                  {lang === 'ar'
+                    ? 'بعد إرسال الطلب ستتمكن من متابعة حالته داخل تبويب الدعم لحين موافقة الإدارة.'
+                    : 'After submitting, track your request status under the Support tab until approved.'}
+                </p>
+              </div>
+
+              <StaffApplicationForm
+                account={account}
+                onSubmitted={async () => {
+                  try {
+                    await updateUserOnboarding(account.uid, {
+                      displayName: displayName.trim() || account.displayName,
+                      learnerType: 'none',
+                      interfaceLanguage: lang,
+                      nativeLanguage: nativeLanguage.trim() || 'English',
+                      timezone: timezone.trim() || 'UTC',
+                      learningGoal: 'Academy Team Applicant',
+                      currentLevel,
+                      onboardingCompleted: true,
+                    });
+                  } catch {
+                    // Non-blocking
+                  }
+                  onFinished('student');
+                }}
+              />
+
+              <div className="flex items-center justify-between gap-3 pt-4 border-t border-academy-border">
+                <Button variant="outline" size="sm" onClick={() => setStep(1)}>
+                  {lang === 'ar' ? 'رجوع' : 'Back'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await updateUserOnboarding(account.uid, {
+                        displayName: displayName.trim() || account.displayName,
+                        learnerType: 'none',
+                        interfaceLanguage: lang,
+                        nativeLanguage: nativeLanguage.trim() || 'English',
+                        timezone: timezone.trim() || 'UTC',
+                        learningGoal: 'Academy Team Applicant',
+                        currentLevel,
+                        onboardingCompleted: true,
+                      });
+                    } catch {
+                      // Non-blocking
+                    }
+                    onFinished('student');
+                  }}
+                >
+                  {lang === 'ar' ? 'متابعة إلى المنصة' : 'Continue to Portal'}
                 </Button>
               </div>
             </div>

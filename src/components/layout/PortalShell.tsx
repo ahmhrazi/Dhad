@@ -4,6 +4,7 @@ import { useI18n } from '@/src/i18n/I18nContext';
 import type { PortalView } from '@/src/types/academy';
 import { AcademyLogoMark, LanguageToggle } from '@/src/components/ui/AcademyUI';
 import { Avatar, Breadcrumb, Drawer, Select } from '@/src/components/ui/FormPrimitives';
+import { PWAInstallButton } from '@/src/components/ui/PWAComponents';
 
 export interface PortalNavItem {
   id: string;
@@ -162,6 +163,7 @@ export function PortalShell({
               <span>{lang === 'ar' ? 'خروج' : 'Sign Out'}</span>
             </button>
           </div>
+          <PWAInstallButton variant="drawer" />
         </div>
       </aside>
 
@@ -177,6 +179,7 @@ export function PortalShell({
           />
           <div className="flex items-center gap-3 shrink-0">
             {headerAction}
+            <PWAInstallButton variant="header" />
             <LanguageToggle />
           </div>
         </header>

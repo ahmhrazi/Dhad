@@ -38,8 +38,25 @@ service cloud.firestore {
       return isVerified() && request.auth.token.email == 'abumahdi.harazi@gmail.com';
     }
 
+    function hasUserRole(roles) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || hasUserRole(['super_admin']);
+    }
+
     function isAdmin() {
-      return isBootstrappedAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isBootstrappedAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)))
+        || hasUserRole(['admin', 'super_admin']);
+    }
+
+    function isStaffFor(roles) {
+      return isAdmin() || hasUserRole(roles);
     }
 
     function isValidLevel(level) {
@@ -59,6 +76,15 @@ service cloud.firestore {
         'support_agent',
         'content_manager'
       ];
+    }
+
+    function isValidAdminEntry(data) {
+      return data.keys().hasAll(['uid', 'role', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'updatedBy', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.role in ['admin', 'super_admin']
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
     }
 
     function isValidUserAccount(data) {
@@ -201,7 +227,16 @@ service cloud.firestore {
         && (!('languages' in data) || (data.languages is list && data.languages.size() <= 10 && (data.languages.size() == 0 || data.languages[0] is string)))
         && (!('ageGroups' in data) || (data.ageGroups is list && data.ageGroups.size() <= 5 && (data.ageGroups.size() == 0 || data.ageGroups[0] is string)))
         && (!('levels' in data) || (data.levels is list && data.levels.size() <= 10 && (data.levels.size() == 0 || data.levels[0] is string)))
-        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 300))
+        && (!('avatarUrl' in data) || (
+          data.avatarUrl is string
+          && data.avatarUrl.size() <= 95000
+          && (
+            data.avatarUrl == ''
+            || data.avatarUrl.matches('^https://.*')
+            || data.avatarUrl.matches('^/src/assets/.*')
+            || data.avatarUrl.matches('^data:image/(jpeg|png|webp);base64,.*')
+          )
+        ))
         && data.status in ['active', 'inactive'];
     }
 
@@ -244,7 +279,8 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'studentUid', 'teacherUid', 'titleEn', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'id', 'studentUid', 'teacherUid', 'lessonId', 'titleEn', 'titleAr', 'instructions',
-          'dueAt', 'status', 'submissionText', 'grade', 'teacherFeedback', 'createdAt', 'updatedAt'
+          'dueAt', 'status', 'submissionText', 'attachmentAssetId', 'attachmentUrl',
+          'attachmentName', 'attachmentMime', 'grade', 'teacherFeedback', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.studentUid)
@@ -256,6 +292,10 @@ service cloud.firestore {
         && (!('dueAt' in data) || (data.dueAt is string && data.dueAt.size() <= 40))
         && data.status in ['assigned', 'submitted', 'graded']
         && (!('submissionText' in data) || (data.submissionText is string && data.submissionText.size() <= 3000))
+        && (!('attachmentAssetId' in data) || isValidId(data.attachmentAssetId))
+        && (!('attachmentUrl' in data) || (data.attachmentUrl is string && data.attachmentUrl.size() <= 600 && data.attachmentUrl.matches('^https://.*')))
+        && (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 120))
+        && (!('attachmentMime' in data) || (data.attachmentMime is string && data.attachmentMime.size() <= 80))
         && (!('grade' in data) || (data.grade is number && data.grade >= 0 && data.grade <= 100))
         && (!('teacherFeedback' in data) || (data.teacherFeedback is string && data.teacherFeedback.size() <= 1500))
         && data.createdAt is timestamp
@@ -316,13 +356,16 @@ service cloud.firestore {
     function isValidOrder(data) {
       return data.keys().hasAll(['id', 'orderNumber', 'buyerUid', 'studentUid', 'planId', 'totalUsd', 'currency', 'idempotencyKey', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'id', 'orderNumber', 'buyerUid', 'studentUid', 'planId', 'planName',
+          'id', 'orderNumber', 'buyerUid', 'buyerEmail', 'buyerName', 'studentUid', 'planId', 'planName',
           'subtotalUsd', 'discountUsd', 'totalUsd', 'couponCode', 'currency',
-          'provider', 'idempotencyKey', 'status', 'createdAt', 'updatedAt'
+          'provider', 'paymentMethod', 'paymentRef', 'receiptAssetId', 'receiptName', 'receiptMime',
+          'adminNote', 'gatewayVerified', 'idempotencyKey', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40
         && isValidId(data.buyerUid)
+        && (!('buyerEmail' in data) || (data.buyerEmail is string && data.buyerEmail.size() <= 160))
+        && (!('buyerName' in data) || (data.buyerName is string && data.buyerName.size() <= 120))
         && isValidId(data.studentUid)
         && isValidId(data.planId)
         && (!('planName' in data) || (data.planName is string && data.planName.size() <= 120))
@@ -331,10 +374,37 @@ service cloud.firestore {
         && data.totalUsd is number && data.totalUsd >= 0 && data.totalUsd <= 100000
         && (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 40))
         && data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 10
-        && (!('provider' in data) || data.provider == 'sandbox_adapter')
+        && (!('provider' in data) || data.provider in ['sandbox_adapter', 'stripe', 'moyasar', 'tap', 'paypal', 'bank_transfer'])
+        && (!('paymentMethod' in data) || data.paymentMethod in ['online_card', 'bank_transfer', 'sandbox'])
+        && (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 120))
+        && (!('receiptAssetId' in data) || isValidId(data.receiptAssetId))
+        && (!('receiptName' in data) || (data.receiptName is string && data.receiptName.size() <= 120))
+        && (!('receiptMime' in data) || (data.receiptMime is string && data.receiptMime.size() <= 80))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('gatewayVerified' in data) || data.gatewayVerified is bool)
         && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 100
         && data.status in ['pending', 'paid', 'refunded', 'cancelled']
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll([
+          'id', 'bankTransferEnabled', 'onlineEnabled', 'sandboxFallbackEnabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'bankTransferEnabled', 'bankName', 'accountHolder', 'ibanOrAccount',
+          'walletNote', 'onlineEnabled', 'onlineGatewayLabel', 'sandboxFallbackEnabled', 'updatedAt'
+        ])
+        && data.id == 'default'
+        && data.bankTransferEnabled is bool
+        && (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 120))
+        && (!('accountHolder' in data) || (data.accountHolder is string && data.accountHolder.size() <= 120))
+        && (!('ibanOrAccount' in data) || (data.ibanOrAccount is string && data.ibanOrAccount.size() <= 80))
+        && (!('walletNote' in data) || (data.walletNote is string && data.walletNote.size() <= 300))
+        && data.onlineEnabled is bool
+        && (!('onlineGatewayLabel' in data) || data.onlineGatewayLabel in ['tbd', 'stripe', 'moyasar', 'tap', 'paypal'])
+        && data.sandboxFallbackEnabled is bool
         && data.updatedAt is timestamp;
     }
 
@@ -399,6 +469,29 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidTestimonial(data) {
+      return data.keys().hasAll([
+          'id', 'authorName', 'roleEn', 'roleAr', 'quoteEn', 'quoteAr',
+          'rating', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorName', 'roleEn', 'roleAr', 'quoteEn', 'quoteAr',
+          'location', 'rating', 'featured', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 100
+        && data.roleEn is string && data.roleEn.size() >= 2 && data.roleEn.size() <= 100
+        && data.roleAr is string && data.roleAr.size() >= 2 && data.roleAr.size() <= 100
+        && data.quoteEn is string && data.quoteEn.size() >= 5 && data.quoteEn.size() <= 420
+        && data.quoteAr is string && data.quoteAr.size() >= 5 && data.quoteAr.size() <= 420
+        && (!('location' in data) || (data.location is string && data.location.size() <= 80))
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && (!('featured' in data) || data.featured is bool)
+        && data.status in ['published', 'draft']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPlacementAttempt(data) {
       return data.keys().hasAll(['id', 'studentUid', 'scorePercent', 'recommendedLevel', 'correctCount', 'totalCount', 'createdAt'])
         && data.keys().hasOnly(['id', 'studentUid', 'scorePercent', 'recommendedLevel', 'correctCount', 'totalCount', 'createdAt'])
@@ -423,6 +516,64 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidRoleRequest(data) {
+      return data.keys().hasAll(['id', 'requesterUid', 'requesterEmail', 'requesterName', 'requestedRole', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'requesterUid', 'requesterEmail', 'requesterName', 'requestedRole',
+          'qualification', 'experienceYears', 'languages', 'bio',
+          'status', 'adminNote', 'reviewedByUid', 'reviewedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.requesterUid)
+        && data.requesterEmail is string && data.requesterEmail.size() >= 3 && data.requesterEmail.size() <= 160
+        && data.requesterName is string && data.requesterName.size() >= 2 && data.requesterName.size() <= 120
+        && data.requestedRole in [
+          'teacher', 'academic_manager', 'academic_supervisor',
+          'content_manager', 'support_agent', 'finance_manager'
+        ]
+        && (!('qualification' in data) || (data.qualification is string && data.qualification.size() <= 200))
+        && (!('experienceYears' in data) || (data.experienceYears is number && data.experienceYears >= 0 && data.experienceYears <= 60))
+        && (!('languages' in data) || (data.languages is string && data.languages.size() <= 200))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 800))
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('reviewedByUid' in data) || isValidId(data.reviewedByUid))
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'kind', 'fileName', 'mimeType', 'sizeBytes', 'dataUrl', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'teacherUid', 'assignmentId', 'orderId', 'kind',
+          'fileName', 'mimeType', 'sizeBytes', 'dataUrl', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (
+          (data.kind == 'assignment_attachment'
+            && 'teacherUid' in data && isValidId(data.teacherUid)
+            && 'assignmentId' in data && isValidId(data.assignmentId))
+          || (data.kind == 'payment_receipt'
+            && 'orderId' in data && isValidId(data.orderId)
+            && !('teacherUid' in data))
+        )
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
+        && data.mimeType in [
+          'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+          'audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/webm', 'audio/ogg'
+        ]
+        && data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 700000
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 20
+        && data.dataUrl.size() <= 960000
+        && data.dataUrl.matches('^data:(application/pdf|image/(jpeg|png|webp)|audio/(mpeg|wav|mp4|webm|ogg));base64,.*')
+        && data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Match Blocks (Zero-Trust + PII Isolation)
     // ------------------------------------------------------------------
@@ -437,7 +588,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (isOwner(userId) && incoming().role in ['student', 'parent'])
-          || isAdmin()
+          || isSuperAdmin()
+          || (isAdmin() && incoming().role != 'super_admin')
         );
       allow update: if isVerified()
         && isValidId(userId)
@@ -446,16 +598,35 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isSuperAdmin()
+          || (
+            isAdmin()
+            && incoming().role != 'super_admin'
+            && existing().role != 'super_admin'
+          )
           || (
             isOwner(userId)
-            && incoming().role == existing().role
             && incoming().status == existing().status
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'learnerType', 'interfaceLanguage', 'nativeLanguage',
-              'timezone', 'countryCode', 'learningGoal', 'currentLevel',
-              'onboardingCompleted', 'updatedAt'
-            ])
+            && (
+              (
+                incoming().role == existing().role
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName', 'learnerType', 'interfaceLanguage', 'nativeLanguage',
+                  'timezone', 'countryCode', 'learningGoal', 'currentLevel',
+                  'onboardingCompleted', 'updatedAt'
+                ])
+              )
+              || (
+                existing().role == 'student'
+                && incoming().role == 'parent'
+                && incoming().learnerType == 'child'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'role', 'displayName', 'learnerType', 'interfaceLanguage', 'nativeLanguage',
+                  'timezone', 'countryCode', 'learningGoal', 'currentLevel',
+                  'onboardingCompleted', 'updatedAt'
+                ])
+              )
+            )
           )
         );
       allow delete: if false;
@@ -464,12 +635,24 @@ service cloud.firestore {
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && isValidAdminEntry(incoming())
+        && incoming().uid == adminUid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && isValidAdminEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
     }
 
     match /students/{studentId} {
       allow get: if isValidId(studentId) && (
-        isAdmin()
+        isStaffFor(['academic_manager', 'academic_supervisor', 'support_agent'])
         || existing().userUid == request.auth.uid
         || existing().parentUid == request.auth.uid
         || existing().assignedTeacherUid == request.auth.uid
@@ -478,7 +661,7 @@ service cloud.firestore {
         resource.data.userUid == request.auth.uid
         || resource.data.parentUid == request.auth.uid
         || resource.data.assignedTeacherUid == request.auth.uid
-        || isAdmin()
+        || isStaffFor(['academic_manager', 'academic_supervisor', 'support_agent'])
       );
       allow create: if isVerified()
         && isValidId(studentId)
@@ -487,7 +670,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isStaffFor(['academic_manager'])
           || incoming().userUid == request.auth.uid
           || incoming().parentUid == request.auth.uid
         );
@@ -499,7 +682,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isStaffFor(['academic_manager'])
           || (
             existing().userUid == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -516,49 +699,49 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Public catalog: readable by everyone; mutable only by Admin
+    // Public catalog: readable by everyone; mutable only by Admin or Curriculum staff
     match /programs/{programId} {
       allow get: if isValidId(programId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(programId) && isValidProgram(incoming()) && incoming().id == programId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(programId) && isValidProgram(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(programId);
+      allow create: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(programId) && isValidProgram(incoming()) && incoming().id == programId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(programId) && isValidProgram(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(programId);
     }
 
     match /courses/{courseId} {
       allow get: if isValidId(courseId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(courseId);
+      allow create: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(courseId);
     }
 
     match /lessons/{lessonId} {
       allow get: if isValidId(lessonId) && (existing().isFreePreview == true || isSignedIn());
       allow list: if resource.data.isFreePreview == true || isSignedIn();
-      allow create: if isAdmin() && isValidId(lessonId) && isValidLesson(incoming()) && incoming().id == lessonId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(lessonId) && isValidLesson(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(lessonId);
+      allow create: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(lessonId) && isValidLesson(incoming()) && incoming().id == lessonId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(lessonId) && isValidLesson(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(lessonId);
     }
 
     match /public_teachers/{teacherId} {
       allow get: if isValidId(teacherId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(teacherId) && isValidPublicTeacher(incoming()) && incoming().id == teacherId;
-      allow update: if isAdmin() && isValidId(teacherId) && isValidPublicTeacher(incoming()) && incoming().id == existing().id;
-      allow delete: if isAdmin() && isValidId(teacherId);
+      allow create: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(teacherId) && isValidPublicTeacher(incoming()) && incoming().id == teacherId;
+      allow update: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(teacherId) && isValidPublicTeacher(incoming()) && incoming().id == existing().id;
+      allow delete: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(teacherId);
     }
 
     match /enrollments/{enrollmentId} {
-      allow get: if isValidId(enrollmentId) && (isAdmin() || existing().studentUid == request.auth.uid);
-      allow list: if isSignedIn() && (resource.data.studentUid == request.auth.uid || isAdmin());
+      allow get: if isValidId(enrollmentId) && isSignedIn() && (resource == null || existing().studentUid == request.auth.uid || isStaffFor(['academic_manager', 'academic_supervisor']));
+      allow list: if isSignedIn() && (resource.data.studentUid == request.auth.uid || isStaffFor(['academic_manager', 'academic_supervisor']));
       allow create: if isVerified()
         && isValidId(enrollmentId)
         && isValidEnrollment(incoming())
         && incoming().id == enrollmentId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (isAdmin() || incoming().studentUid == request.auth.uid);
+        && (incoming().studentUid == request.auth.uid || isStaffFor(['academic_manager']));
       allow update: if isVerified()
         && isValidId(enrollmentId)
         && isValidEnrollment(incoming())
@@ -568,24 +751,24 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
-          || (
+          (
             existing().studentUid == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly(['progressPercent', 'status', 'updatedAt'])
           )
+          || isStaffFor(['academic_manager'])
         );
       allow delete: if false;
     }
 
     match /lesson_progress/{progressId} {
-      allow get: if isValidId(progressId) && (isAdmin() || existing().studentUid == request.auth.uid);
+      allow get: if isValidId(progressId) && isSignedIn() && (resource == null || existing().studentUid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.studentUid == request.auth.uid || isAdmin());
       allow create: if isVerified()
         && isValidId(progressId)
         && isValidLessonProgress(incoming())
         && incoming().id == progressId
         && incoming().updatedAt == request.time
-        && (isAdmin() || incoming().studentUid == request.auth.uid);
+        && (incoming().studentUid == request.auth.uid || isAdmin());
       allow update: if isVerified()
         && isValidId(progressId)
         && isValidLessonProgress(incoming())
@@ -604,14 +787,14 @@ service cloud.firestore {
 
     match /assignments/{assignmentId} {
       allow get: if isValidId(assignmentId) && (
-        isAdmin()
+        isStaffFor(['academic_supervisor'])
         || existing().studentUid == request.auth.uid
         || existing().teacherUid == request.auth.uid
       );
       allow list: if isSignedIn() && (
         resource.data.studentUid == request.auth.uid
         || resource.data.teacherUid == request.auth.uid
-        || isAdmin()
+        || isStaffFor(['academic_supervisor'])
       );
       allow create: if isVerified()
         && isValidId(assignmentId)
@@ -619,7 +802,7 @@ service cloud.firestore {
         && incoming().id == assignmentId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (isAdmin() || incoming().teacherUid == request.auth.uid);
+        && (isStaffFor(['academic_supervisor']) || incoming().teacherUid == request.auth.uid);
       allow update: if isVerified()
         && isValidId(assignmentId)
         && isValidAssignment(incoming())
@@ -629,7 +812,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isStaffFor(['academic_supervisor'])
           || (
             existing().teacherUid == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'grade', 'teacherFeedback', 'updatedAt'])
@@ -638,7 +821,10 @@ service cloud.firestore {
             existing().studentUid == request.auth.uid
             && existing().status != 'graded'
             && incoming().status == 'submitted'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'submissionText', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'submissionText', 'attachmentAssetId', 'attachmentUrl',
+              'attachmentName', 'attachmentMime', 'updatedAt'
+            ])
           )
         );
       allow delete: if false;
@@ -646,14 +832,14 @@ service cloud.firestore {
 
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && (
-        isAdmin()
+        isStaffFor(['academic_manager', 'academic_supervisor'])
         || existing().studentUid == request.auth.uid
         || existing().teacherUid == request.auth.uid
       );
       allow list: if isSignedIn() && (
         resource.data.studentUid == request.auth.uid
         || resource.data.teacherUid == request.auth.uid
-        || isAdmin()
+        || isStaffFor(['academic_manager', 'academic_supervisor'])
       );
       allow create: if isVerified()
         && isValidId(bookingId)
@@ -661,7 +847,7 @@ service cloud.firestore {
         && incoming().id == bookingId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (isAdmin() || incoming().studentUid == request.auth.uid);
+        && (isStaffFor(['academic_manager', 'academic_supervisor']) || incoming().studentUid == request.auth.uid);
       allow update: if isVerified()
         && isValidId(bookingId)
         && isValidBooking(incoming())
@@ -671,7 +857,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isStaffFor(['academic_manager', 'academic_supervisor'])
           || (
             existing().teacherUid == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'attendanceStatus', 'lessonSummary', 'recommendations', 'updatedAt'])
@@ -689,14 +875,14 @@ service cloud.firestore {
     match /plans/{planId} {
       allow get: if isValidId(planId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(planId) && isValidPlan(incoming()) && incoming().id == planId;
-      allow update: if isAdmin() && isValidId(planId) && isValidPlan(incoming()) && incoming().id == existing().id;
-      allow delete: if isAdmin() && isValidId(planId);
+      allow create: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(planId) && isValidPlan(incoming()) && incoming().id == planId;
+      allow update: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(planId) && isValidPlan(incoming()) && incoming().id == existing().id;
+      allow delete: if isStaffFor(['academic_manager', 'content_manager']) && isValidId(planId);
     }
 
     match /orders/{orderId} {
-      allow get: if isValidId(orderId) && (isAdmin() || existing().buyerUid == request.auth.uid || existing().studentUid == request.auth.uid);
-      allow list: if isSignedIn() && (resource.data.buyerUid == request.auth.uid || resource.data.studentUid == request.auth.uid || isAdmin());
+      allow get: if isValidId(orderId) && (isStaffFor(['finance_manager']) || existing().buyerUid == request.auth.uid || existing().studentUid == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.buyerUid == request.auth.uid || resource.data.studentUid == request.auth.uid || isStaffFor(['finance_manager']));
       allow create: if isVerified()
         && isValidId(orderId)
         && isValidOrder(incoming())
@@ -704,7 +890,7 @@ service cloud.firestore {
         && incoming().buyerUid == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (isAdmin() || incoming().status == 'pending');
+        && (isStaffFor(['finance_manager']) || incoming().status == 'pending');
       allow update: if isVerified()
         && isValidId(orderId)
         && isValidOrder(incoming())
@@ -715,21 +901,28 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isStaffFor(['finance_manager'])
           || (
             existing().buyerUid == request.auth.uid
             && existing().status == 'pending'
+            && existing().paymentMethod == 'sandbox'
             && incoming().status == 'paid'
             && incoming().provider == 'sandbox_adapter'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'provider', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'provider', 'paymentRef', 'updatedAt'])
+          )
+          || (
+            existing().buyerUid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentRef', 'receiptAssetId', 'receiptName', 'receiptMime', 'updatedAt'])
           )
         );
       allow delete: if false;
     }
 
     match /entitlements/{entitlementId} {
-      allow get: if isValidId(entitlementId) && (isAdmin() || existing().buyerUid == request.auth.uid || existing().studentUid == request.auth.uid);
-      allow list: if isSignedIn() && (resource.data.buyerUid == request.auth.uid || resource.data.studentUid == request.auth.uid || isAdmin());
+      allow get: if isValidId(entitlementId) && (isStaffFor(['finance_manager']) || existing().buyerUid == request.auth.uid || existing().studentUid == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.buyerUid == request.auth.uid || resource.data.studentUid == request.auth.uid || isStaffFor(['finance_manager']));
       allow create: if isVerified()
         && isValidId(entitlementId)
         && isValidEntitlement(incoming())
@@ -737,15 +930,16 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isStaffFor(['finance_manager'])
           || (
             incoming().buyerUid == request.auth.uid
             && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
             && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.buyerUid == request.auth.uid
             && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'paid'
+            && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.provider == 'sandbox_adapter'
           )
         );
-      allow update: if isAdmin()
+      allow update: if isStaffFor(['finance_manager'])
         && isValidId(entitlementId)
         && isValidEntitlement(incoming())
         && incoming().id == existing().id
@@ -782,16 +976,21 @@ service cloud.firestore {
 
     match /public_certificates/{verificationCode} {
       allow get: if isValidId(verificationCode);
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(verificationCode) && isValidPublicCertificate(incoming()) && incoming().verificationCode == verificationCode;
-      allow update: if isAdmin() && isValidId(verificationCode) && isValidPublicCertificate(incoming()) && incoming().verificationCode == existing().verificationCode;
+      allow list: if isStaffFor(['academic_manager']);
+      allow create: if isStaffFor(['academic_manager']) && isValidId(verificationCode) && isValidPublicCertificate(incoming()) && incoming().verificationCode == verificationCode;
+      allow update: if isStaffFor(['academic_manager']) && isValidId(verificationCode) && isValidPublicCertificate(incoming()) && incoming().verificationCode == existing().verificationCode;
       allow delete: if false;
     }
 
     match /audit_logs/{logId} {
-      allow get: if isValidId(logId) && isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming()) && incoming().id == logId && incoming().actorUid == request.auth.uid && incoming().createdAt == request.time;
+      allow get: if isValidId(logId) && isStaffFor(['finance_manager']);
+      allow list: if isStaffFor(['finance_manager']);
+      allow create: if isStaffFor(['academic_manager', 'academic_supervisor', 'finance_manager', 'support_agent', 'content_manager'])
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
       allow update, delete: if false;
     }
 
@@ -808,8 +1007,8 @@ service cloud.firestore {
     }
 
     match /support_tickets/{ticketId} {
-      allow get: if isValidId(ticketId) && (isAdmin() || existing().requesterUid == request.auth.uid);
-      allow list: if isSignedIn() && (resource.data.requesterUid == request.auth.uid || isAdmin());
+      allow get: if isValidId(ticketId) && (isStaffFor(['support_agent']) || existing().requesterUid == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.requesterUid == request.auth.uid || isStaffFor(['support_agent']));
       allow create: if isVerified()
         && isValidId(ticketId)
         && isValidSupportTicket(incoming())
@@ -818,7 +1017,7 @@ service cloud.firestore {
         && incoming().status == 'open'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
+      allow update: if isStaffFor(['support_agent'])
         && isValidId(ticketId)
         && isValidSupportTicket(incoming())
         && incoming().id == existing().id
@@ -826,6 +1025,117 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if false;
+    }
+
+    match /role_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        resource == null
+        || existing().requesterUid == request.auth.uid
+        || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.requesterUid == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(requestId)
+        && requestId == 'req_' + request.auth.uid
+        && isValidRoleRequest(incoming())
+        && incoming().id == requestId
+        && incoming().requesterUid == request.auth.uid
+        && incoming().requesterEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && !('adminNote' in incoming())
+        && !('reviewedByUid' in incoming())
+        && !('reviewedAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(requestId)
+        && isValidRoleRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().requesterEmail == existing().requesterEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().status in ['approved', 'rejected']
+            && incoming().reviewedByUid == request.auth.uid
+            && incoming().reviewedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminNote', 'reviewedByUid', 'reviewedAt', 'updatedAt'
+            ])
+          )
+          || (
+            existing().requesterUid == request.auth.uid
+            && existing().status == 'rejected'
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'requesterName', 'requestedRole', 'qualification', 'experienceYears',
+              'languages', 'bio', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /media_assets/{assetId} {
+      allow get: if isValidId(assetId) && isVerified() && (
+        existing().ownerUid == request.auth.uid
+        || (existing().kind == 'assignment_attachment' && (existing().teacherUid == request.auth.uid || isStaffFor(['academic_supervisor'])))
+        || (existing().kind == 'payment_receipt' && isStaffFor(['finance_manager']))
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerUid == request.auth.uid
+        || (resource.data.kind == 'assignment_attachment' && (resource.data.teacherUid == request.auth.uid || isStaffFor(['academic_supervisor'])))
+        || (resource.data.kind == 'payment_receipt' && isStaffFor(['finance_manager']))
+      );
+      allow create: if isVerified()
+        && isValidId(assetId)
+        && isValidMediaAsset(incoming())
+        && incoming().id == assetId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && (
+        isAdmin()
+        || existing().ownerUid == request.auth.uid
+      );
+    }
+
+    match /payment_settings/{settingId} {
+      allow get: if settingId == 'default';
+      allow list: if isSignedIn();
+      allow create, update: if settingId == 'default'
+        && isStaffFor(['finance_manager'])
+        && isValidPaymentSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId) && (
+        existing().status == 'published'
+        || isStaffFor(['content_manager', 'academic_manager'])
+      );
+      allow list: if resource.data.status == 'published'
+        || isStaffFor(['content_manager', 'academic_manager']);
+      allow create: if isStaffFor(['content_manager', 'academic_manager'])
+        && isValidId(testimonialId)
+        && isValidTestimonial(incoming())
+        && incoming().id == testimonialId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaffFor(['content_manager', 'academic_manager'])
+        && isValidId(testimonialId)
+        && isValidTestimonial(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isStaffFor(['content_manager', 'academic_manager'])
+        && isValidId(testimonialId);
     }
   }
 }

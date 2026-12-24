@@ -15,11 +15,12 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  auth,
   db,
   handleFirestoreError,
   OperationType,
 } from '@/src/lib/firebase';
-import { emailProvider, paymentProvider, videoProvider } from '@/src/lib/adapters';
+import { emailProvider, paymentProvider, videoProvider, type EmailMessage } from '@/src/lib/adapters';
 import {
   SEED_CERTIFICATES,
   SEED_COURSES,
@@ -27,6 +28,7 @@ import {
   SEED_PLANS,
   SEED_PROGRAMS,
   SEED_PUBLIC_TEACHERS,
+  SEED_TESTIMONIALS,
 } from '@/src/data/seedCatalog';
 import type {
   AcademyRole,
@@ -45,16 +47,21 @@ import type {
   LessonProgress,
   NotificationItem,
   Order,
+  PaymentMethod,
+  PaymentSettings,
   PlacementAttempt,
   Plan,
   Program,
   PublicCertificate,
   PublicTeacher,
+  RequestableStaffRole,
+  RoleRequest,
   StudentProfile,
   SupportTicket,
+  Testimonial,
   UserAccount,
 } from '@/src/types/academy';
-import { couponCodes } from '@/src/types/academy';
+import { CEFR_LEVELS, couponCodes } from '@/src/types/academy';
 
 function genId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -69,6 +76,24 @@ export function cleanObject<T extends Record<string, unknown>>(obj: T): Partial<
   return out as Partial<T>;
 }
 
+async function sendEmailSilently(msg: Omit<EmailMessage, 'idToken'>): Promise<void> {
+  try {
+    const idToken = await auth.currentUser?.getIdToken();
+    if (!idToken) return;
+    await emailProvider.sendNotificationEmail({ ...msg, idToken });
+  } catch {
+    // Email delivery is non-blocking so primary workflows never fail
+  }
+}
+
+export async function sendWelcomeEmail(recipientName: string, lang: InterfaceLanguage): Promise<void> {
+  await sendEmailSilently({
+    template: 'welcome',
+    lang,
+    recipientName,
+  });
+}
+
 /* -------------------- PUBLIC CATALOG (READ) -------------------- */
 
 export async function fetchPublicCatalog(isSignedIn: boolean): Promise<{
@@ -77,8 +102,9 @@ export async function fetchPublicCatalog(isSignedIn: boolean): Promise<{
   lessons: Lesson[];
   teachers: PublicTeacher[];
   plans: Plan[];
+  testimonials: Testimonial[];
 }> {
-  const [programsSnap, coursesSnap, teachersSnap, plansSnap] = await Promise.all([
+  const [programsSnap, coursesSnap, teachersSnap, plansSnap, testimonialsSnap] = await Promise.all([
     getDocs(query(collection(db, 'programs'), limit(20))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'programs')
     ),
@@ -91,6 +117,9 @@ export async function fetchPublicCatalog(isSignedIn: boolean): Promise<{
     getDocs(query(collection(db, 'plans'), limit(20))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'plans')
     ),
+    getDocs(
+      query(collection(db, 'testimonials'), where('status', '==', 'published'), limit(12))
+    ).catch(() => null),
   ]);
 
   const lessonsQuery = isSignedIn
@@ -101,12 +130,19 @@ export async function fetchPublicCatalog(isSignedIn: boolean): Promise<{
     handleFirestoreError(err, OperationType.LIST, 'lessons')
   );
 
+  const testimonials = testimonialsSnap
+    ? (testimonialsSnap.docs.map((d) => d.data() as Testimonial)).sort(
+        (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))
+      )
+    : [];
+
   return {
     programs: programsSnap.docs.map((d) => d.data() as Program),
     courses: coursesSnap.docs.map((d) => d.data() as Course),
     lessons: (lessonsSnap.docs.map((d) => d.data() as Lesson)).sort((a, b) => a.sequence - b.sequence),
     teachers: teachersSnap.docs.map((d) => d.data() as PublicTeacher),
     plans: (plansSnap.docs.map((d) => d.data() as Plan)).sort((a, b) => a.priceUsd - b.priceUsd),
+    testimonials,
   };
 }
 
@@ -153,6 +189,12 @@ export async function initializeAcademyCatalog(actorUid: string): Promise<{ coun
   for (const cert of SEED_CERTIFICATES) {
     batch.set(doc(db, 'public_certificates', cert.verificationCode), cleanObject({ ...cert }));
   }
+  for (const testi of SEED_TESTIMONIALS) {
+    batch.set(
+      doc(db, 'testimonials', testi.id),
+      cleanObject({ ...testi, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    );
+  }
 
   const logId = genId('log');
   batch.set(doc(db, 'audit_logs', logId), {
@@ -161,7 +203,8 @@ export async function initializeAcademyCatalog(actorUid: string): Promise<{ coun
     action: 'catalog.seed',
     entityType: 'catalog',
     entityId: 'msa_v1',
-    summary: 'Initialized MSA Kids & Adults catalog, lessons, teachers, plans, and sample certificate.',
+    summary:
+      'Initialized MSA Kids & Adults catalog, lessons, teachers, plans, sample certificate, and testimonials.',
     createdAt: serverTimestamp(),
   });
 
@@ -175,6 +218,7 @@ export async function initializeAcademyCatalog(actorUid: string): Promise<{ coun
       teachers: SEED_PUBLIC_TEACHERS.length,
       plans: SEED_PLANS.length,
       certificates: SEED_CERTIFICATES.length,
+      testimonials: SEED_TESTIMONIALS.length,
     },
   };
 }
@@ -232,12 +276,14 @@ export async function updateUserOnboarding(
     learningGoal: string;
     currentLevel: CefrLevel;
     onboardingCompleted: boolean;
+    promoteToParent?: boolean;
   }
 ): Promise<void> {
   const ref = doc(db, 'users', uid);
   await updateDoc(
     ref,
     cleanObject({
+      role: updates.promoteToParent && updates.learnerType === 'child' ? 'parent' : undefined,
       displayName: updates.displayName.slice(0, 120),
       learnerType: updates.learnerType,
       interfaceLanguage: updates.interfaceLanguage,
@@ -250,6 +296,17 @@ export async function updateUserOnboarding(
       updatedAt: serverTimestamp(),
     })
   ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`));
+}
+
+export async function promoteStudentToParentIfEligible(uid: string): Promise<void> {
+  const ref = doc(db, 'users', uid);
+  await updateDoc(ref, {
+    role: 'parent',
+    learnerType: 'child',
+    updatedAt: serverTimestamp(),
+  }).catch(() => {
+    // Non-blocking: admins or existing parents keep their current role unchanged
+  });
 }
 
 export async function updateUserInterfaceLanguage(uid: string, interfaceLanguage: InterfaceLanguage): Promise<void> {
@@ -373,22 +430,30 @@ export async function enrollInCourse(params: {
   curriculumVersion: number;
   levelCode: CefrLevel;
 }): Promise<string> {
-  const id = `enr_${params.studentUid.slice(0, 10)}_${params.courseId}`;
+  const safeCourseId = params.courseId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeProgramId = params.programId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeVersion = Math.max(1, Math.min(1000, Math.round(Number(params.curriculumVersion) || 1)));
+  const safeLevel: CefrLevel = CEFR_LEVELS.includes(params.levelCode) ? params.levelCode : 'A1';
+  const id = `enr_${params.studentUid.slice(0, 10)}_${safeCourseId}`.slice(0, 128);
   const ref = doc(db, 'enrollments', id);
-  const existing = await getDoc(ref);
-  if (existing.exists()) return id;
-  await setDoc(ref, {
-    id,
-    studentUid: params.studentUid,
-    programId: params.programId,
-    courseId: params.courseId,
-    curriculumVersion: params.curriculumVersion,
-    levelCode: params.levelCode,
-    status: 'active',
-    progressPercent: 0,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+
+  await runTransaction(db, async (tx) => {
+    const existing = await tx.get(ref);
+    if (existing.exists()) return;
+    tx.set(ref, {
+      id,
+      studentUid: params.studentUid,
+      programId: safeProgramId,
+      courseId: safeCourseId,
+      curriculumVersion: safeVersion,
+      levelCode: safeLevel,
+      status: 'active',
+      progressPercent: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
   }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `enrollments/${id}`));
+
   return id;
 }
 
@@ -546,12 +611,23 @@ export async function createAssignment(params: {
   return id;
 }
 
-export async function submitAssignment(assignmentId: string, submissionText: string): Promise<void> {
-  await updateDoc(doc(db, 'assignments', assignmentId), {
-    status: 'submitted',
-    submissionText: submissionText.slice(0, 3000),
-    updatedAt: serverTimestamp(),
-  }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `assignments/${assignmentId}`));
+export async function submitAssignment(
+  assignmentId: string,
+  submissionText: string,
+  attachment?: { assetId?: string; url?: string; name?: string; mimeType?: string }
+): Promise<void> {
+  await updateDoc(
+    doc(db, 'assignments', assignmentId),
+    cleanObject({
+      status: 'submitted',
+      submissionText: submissionText.slice(0, 3000),
+      attachmentAssetId: attachment?.assetId ? attachment.assetId.slice(0, 128) : undefined,
+      attachmentUrl: attachment?.url ? attachment.url.slice(0, 600) : undefined,
+      attachmentName: attachment?.name ? attachment.name.slice(0, 120) : undefined,
+      attachmentMime: attachment?.mimeType ? attachment.mimeType.slice(0, 80) : undefined,
+      updatedAt: serverTimestamp(),
+    })
+  ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `assignments/${assignmentId}`));
 }
 
 export async function gradeAssignment(
@@ -647,18 +723,22 @@ export async function createBooking(params: {
     })
   ).catch((err) => handleFirestoreError(err, OperationType.CREATE, `bookings/${id}`));
 
-  emailProvider.queueNotificationEmail({
-    to: params.studentUid,
-    subject: `Booking confirmed: ${params.lessonTitle}`,
+  void sendEmailSilently({
     template: 'booking_confirmed',
+    lang: 'ar',
+    recipientName: params.studentName,
+    lessonTitle: params.lessonTitle,
+    teacherName: params.teacherName,
+    startAtIso: params.startAtIso,
+    roomUrl: videoProvider.generateJoinUrl(meeting.roomCode, params.studentName),
   });
 
   await createNotification({
     recipientUid: params.studentUid,
     titleEn: `Live class confirmed: ${params.lessonTitle}`,
     titleAr: `تم تأكيد الحصة المباشرة: ${params.lessonTitle}`,
-    bodyEn: `Teacher: ${params.teacherName} · Sandbox Room ${meeting.roomCode}`,
-    bodyAr: `المعلم: ${params.teacherName} · غرفة تجريبية ${meeting.roomCode}`,
+    bodyEn: `Teacher: ${params.teacherName} · Jitsi Room ${meeting.roomCode}`,
+    bodyAr: `المعلم: ${params.teacherName} · قاعة Jitsi ${meeting.roomCode}`,
     category: 'class',
   });
 
@@ -729,29 +809,103 @@ function mapPlanToScope(planCode: string): AccessScope {
   }
 }
 
-export async function runSandboxCheckout(params: {
+export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
+  id: 'default',
+  bankTransferEnabled: true,
+  bankName: '',
+  accountHolder: '',
+  ibanOrAccount: '',
+  walletNote: '',
+  onlineEnabled: true,
+  onlineGatewayLabel: 'tbd',
+  sandboxFallbackEnabled: true,
+  updatedAt: null,
+};
+
+export async function fetchPaymentSettings(): Promise<PaymentSettings> {
+  try {
+    const snap = await getDoc(doc(db, 'payment_settings', 'default'));
+    if (!snap.exists()) return DEFAULT_PAYMENT_SETTINGS;
+    return {
+      ...DEFAULT_PAYMENT_SETTINGS,
+      ...(snap.data() as Partial<PaymentSettings>),
+      id: 'default',
+    };
+  } catch {
+    return DEFAULT_PAYMENT_SETTINGS;
+  }
+}
+
+export async function savePaymentSettingsAdmin(
+  actorUid: string,
+  settings: Omit<PaymentSettings, 'id' | 'updatedAt'>
+): Promise<void> {
+  const payload = cleanObject({
+    id: 'default',
+    bankTransferEnabled: Boolean(settings.bankTransferEnabled),
+    bankName: settings.bankName?.trim().slice(0, 120) || '',
+    accountHolder: settings.accountHolder?.trim().slice(0, 120) || '',
+    ibanOrAccount: settings.ibanOrAccount?.trim().slice(0, 80) || '',
+    walletNote: settings.walletNote?.trim().slice(0, 300) || '',
+    onlineEnabled: Boolean(settings.onlineEnabled),
+    onlineGatewayLabel: settings.onlineGatewayLabel || 'tbd',
+    sandboxFallbackEnabled: Boolean(settings.sandboxFallbackEnabled),
+    updatedAt: serverTimestamp(),
+  });
+  await setDoc(doc(db, 'payment_settings', 'default'), payload).catch((err) =>
+    handleFirestoreError(err, OperationType.WRITE, 'payment_settings/default')
+  );
+  await writeAuditLog(
+    actorUid,
+    'payment_settings.update',
+    'payment_settings',
+    'default',
+    `Updated payment settings (online=${settings.onlineEnabled}, bank=${settings.bankTransferEnabled}, sandbox=${settings.sandboxFallbackEnabled})`
+  );
+}
+
+function computeOrderTotals(plan: Plan, couponCode?: string) {
+  const cleanCoupon = couponCode?.trim().toUpperCase() || '';
+  const discountRate = cleanCoupon && couponCodes[cleanCoupon] ? couponCodes[cleanCoupon] : 0;
+  const subtotalUsd = plan.priceUsd;
+  const discountUsd = Number((subtotalUsd * discountRate).toFixed(2));
+  const totalUsd = Number(Math.max(0, subtotalUsd - discountUsd).toFixed(2));
+  return {
+    cleanCoupon,
+    discountRate,
+    subtotalUsd,
+    discountUsd,
+    totalUsd,
+  };
+}
+
+export async function createPendingOrder(params: {
   buyerUid: string;
+  buyerEmail?: string;
+  buyerName?: string;
   studentUid: string;
   plan: Plan;
   couponCode?: string;
-}): Promise<{ orderId: string; entitlementId: string; transactionRef: string; totalUsd: number }> {
-  const cleanCoupon = params.couponCode?.trim().toUpperCase() || '';
-  const discountRate = cleanCoupon && couponCodes[cleanCoupon] ? couponCodes[cleanCoupon] : 0;
-  const subtotalUsd = params.plan.priceUsd;
-  const discountUsd = Number((subtotalUsd * discountRate).toFixed(2));
-  const totalUsd = Number((subtotalUsd - discountUsd).toFixed(2));
-
+  paymentMethod: PaymentMethod;
+  provider: NonNullable<Order['provider']>;
+  paymentRef?: string;
+}): Promise<{ orderId: string; orderNumber: string; totalUsd: number }> {
+  const { cleanCoupon, discountRate, subtotalUsd, discountUsd, totalUsd } = computeOrderTotals(
+    params.plan,
+    params.couponCode
+  );
   const orderId = genId('ord');
   const idempotencyKey = `idk_${params.buyerUid.slice(0, 8)}_${params.plan.id}_${Date.now()}`;
   const orderNumber = `INV-${Date.now().toString().slice(-6)}`;
 
-  // Step 1: Create PENDING order
   await setDoc(
     doc(db, 'orders', orderId),
     cleanObject({
       id: orderId,
       orderNumber,
       buyerUid: params.buyerUid,
+      buyerEmail: params.buyerEmail?.trim().slice(0, 160) || undefined,
+      buyerName: params.buyerName?.trim().slice(0, 120) || undefined,
       studentUid: params.studentUid,
       planId: params.plan.id,
       planName: params.plan.nameEn.slice(0, 120),
@@ -760,7 +914,9 @@ export async function runSandboxCheckout(params: {
       totalUsd,
       couponCode: discountRate > 0 ? cleanCoupon : undefined,
       currency: params.plan.currency || 'USD',
-      provider: 'sandbox_adapter',
+      provider: params.provider,
+      paymentMethod: params.paymentMethod,
+      paymentRef: params.paymentRef?.trim().slice(0, 120) || undefined,
       idempotencyKey,
       status: 'pending',
       createdAt: serverTimestamp(),
@@ -768,17 +924,87 @@ export async function runSandboxCheckout(params: {
     })
   ).catch((err) => handleFirestoreError(err, OperationType.CREATE, `orders/${orderId}`));
 
-  // Step 2: Confirm via isolated Sandbox Payment Adapter
+  return { orderId, orderNumber, totalUsd };
+}
+
+export async function attachOrderPaymentDetails(
+  orderId: string,
+  details: {
+    paymentRef?: string;
+    receiptAssetId?: string;
+    receiptName?: string;
+    receiptMime?: string;
+  }
+): Promise<void> {
+  await updateDoc(
+    doc(db, 'orders', orderId),
+    cleanObject({
+      paymentRef: details.paymentRef?.trim().slice(0, 120) || undefined,
+      receiptAssetId: details.receiptAssetId || undefined,
+      receiptName: details.receiptName?.trim().slice(0, 120) || undefined,
+      receiptMime: details.receiptMime?.trim().slice(0, 80) || undefined,
+      updatedAt: serverTimestamp(),
+    })
+  ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `orders/${orderId}`));
+}
+
+export async function notifyBankTransferSubmitted(params: {
+  buyerUid: string;
+  buyerName?: string;
+  plan: Plan;
+  orderNumber: string;
+  totalUsd: number;
+  paymentRef?: string;
+}): Promise<void> {
+  void sendEmailSilently({
+    template: 'receipt',
+    lang: 'ar',
+    recipientName: params.buyerName || auth.currentUser?.displayName || undefined,
+    planName: params.plan.nameAr || params.plan.nameEn,
+    orderNumber: params.orderNumber,
+    totalUsd: params.totalUsd,
+    paymentMethod: 'bank_transfer',
+    paymentRef: params.paymentRef,
+  });
+
+  await createNotification({
+    recipientUid: params.buyerUid,
+    titleEn: `Bank transfer submitted: ${params.orderNumber}`,
+    titleAr: `تم استلام طلب التحويل: ${params.orderNumber}`,
+    bodyEn: `${params.plan.nameEn} · $${params.totalUsd.toFixed(2)} USD — pending finance verification.`,
+    bodyAr: `${params.plan.nameAr} · $${params.totalUsd.toFixed(2)} — قيد مراجعة الإدارة المالية.`,
+    category: 'billing',
+  });
+}
+
+export async function runSandboxCheckout(params: {
+  buyerUid: string;
+  buyerEmail?: string;
+  buyerName?: string;
+  studentUid: string;
+  plan: Plan;
+  couponCode?: string;
+}): Promise<{ orderId: string; entitlementId: string; transactionRef: string; totalUsd: number }> {
+  const { orderId, orderNumber, totalUsd } = await createPendingOrder({
+    buyerUid: params.buyerUid,
+    buyerEmail: params.buyerEmail || auth.currentUser?.email || undefined,
+    buyerName: params.buyerName || auth.currentUser?.displayName || undefined,
+    studentUid: params.studentUid,
+    plan: params.plan,
+    couponCode: params.couponCode,
+    paymentMethod: 'sandbox',
+    provider: 'sandbox_adapter',
+  });
+
   const payment = await paymentProvider.confirmSandboxPayment(orderId, totalUsd);
 
-  // Step 3: Transition order status PENDING -> PAID before issuing entitlement
   await updateDoc(doc(db, 'orders', orderId), {
     status: 'paid',
     provider: payment.provider,
+    paymentRef: payment.transactionRef,
     updatedAt: serverTimestamp(),
   }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `orders/${orderId}`));
 
-  // Step 4: Create deterministic Entitlement verified against paid order
   const entitlementId = `ent_${orderId}`;
   await setDoc(doc(db, 'entitlements', entitlementId), {
     id: entitlementId,
@@ -793,6 +1019,17 @@ export async function runSandboxCheckout(params: {
     updatedAt: serverTimestamp(),
   }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `entitlements/${entitlementId}`));
 
+  void sendEmailSilently({
+    template: 'receipt',
+    lang: 'ar',
+    recipientName: params.buyerName || auth.currentUser?.displayName || undefined,
+    planName: params.plan.nameAr || params.plan.nameEn,
+    orderNumber,
+    totalUsd,
+    paymentMethod: 'sandbox',
+    paymentRef: payment.transactionRef,
+  });
+
   await createNotification({
     recipientUid: params.buyerUid,
     titleEn: `Sandbox checkout completed: ${params.plan.nameEn}`,
@@ -803,6 +1040,115 @@ export async function runSandboxCheckout(params: {
   });
 
   return { orderId, entitlementId, transactionRef: payment.transactionRef, totalUsd };
+}
+
+export async function reviewOrderAdmin(params: {
+  actorUid: string;
+  order: Order;
+  decision: 'approved' | 'rejected';
+  adminNote?: string;
+  planCode?: string;
+}): Promise<void> {
+  const { actorUid, order, decision } = params;
+  const note = params.adminNote?.trim().slice(0, 400) || undefined;
+
+  if (decision === 'approved') {
+    await updateDoc(
+      doc(db, 'orders', order.id),
+      cleanObject({
+        status: 'paid',
+        gatewayVerified: order.paymentMethod === 'online_card' ? true : order.gatewayVerified,
+        adminNote: note,
+        updatedAt: serverTimestamp(),
+      })
+    ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`));
+
+    const entitlementId = `ent_${order.id}`;
+    const resolvedPlanCode = params.planCode || 'SELF_PACED';
+    await setDoc(doc(db, 'entitlements', entitlementId), {
+      id: entitlementId,
+      studentUid: order.studentUid,
+      buyerUid: order.buyerUid,
+      orderId: order.id,
+      planId: order.planId,
+      planCode: resolvedPlanCode,
+      accessScope: mapPlanToScope(resolvedPlanCode),
+      status: 'active',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `entitlements/${entitlementId}`));
+
+    await createNotification({
+      recipientUid: order.buyerUid,
+      titleEn: `Payment approved: ${order.orderNumber}`,
+      titleAr: `تم اعتماد الدفع وتفعيل الاشتراك: ${order.orderNumber}`,
+      bodyEn: note || `${order.planName || order.planId} is now active.`,
+      bodyAr: note || `تم تفعيل باقة ${order.planName || order.planId} بنجاح.`,
+      category: 'billing',
+    });
+
+    if (order.buyerEmail) {
+      void sendEmailSilently({
+        template: 'payment_status',
+        lang: 'ar',
+        recipientEmail: order.buyerEmail,
+        recipientName: order.buyerName,
+        planName: order.planName || order.planId,
+        orderNumber: order.orderNumber,
+        totalUsd: order.totalUsd,
+        decision: 'approved',
+        adminNote: note,
+      });
+    }
+
+    await writeAuditLog(
+      actorUid,
+      'order.approve',
+      'order',
+      order.id,
+      `Approved order ${order.orderNumber} ($${order.totalUsd.toFixed(2)}) and activated entitlement ${entitlementId}`
+    );
+  } else {
+    await updateDoc(
+      doc(db, 'orders', order.id),
+      cleanObject({
+        status: 'cancelled',
+        adminNote: note,
+        updatedAt: serverTimestamp(),
+      })
+    ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`));
+
+    await createNotification({
+      recipientUid: order.buyerUid,
+      titleEn: `Payment update: ${order.orderNumber}`,
+      titleAr: `تعذر تأكيد طلب الدفع: ${order.orderNumber}`,
+      bodyEn: note || 'Please review your payment details or contact support.',
+      bodyAr: note || 'يرجى التحقق من بيانات الحوالة أو التواصل مع الدعم.',
+      category: 'billing',
+    });
+
+    if (order.buyerEmail) {
+      void sendEmailSilently({
+        template: 'payment_status',
+        lang: 'ar',
+        recipientEmail: order.buyerEmail,
+        recipientName: order.buyerName,
+        planName: order.planName || order.planId,
+        orderNumber: order.orderNumber,
+        totalUsd: order.totalUsd,
+        decision: 'rejected',
+        adminNote: note,
+      });
+    }
+
+    await writeAuditLog(
+      actorUid,
+      'order.reject',
+      'order',
+      order.id,
+      `Rejected order ${order.orderNumber}${note ? `: ${note}` : ''}`
+    );
+  }
 }
 
 export async function refundOrderAdmin(actorUid: string, orderId: string, entitlementId?: string): Promise<void> {
@@ -816,7 +1162,7 @@ export async function refundOrderAdmin(actorUid: string, orderId: string, entitl
       updatedAt: serverTimestamp(),
     }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `entitlements/${entitlementId}`));
   }
-  await writeAuditLog(actorUid, 'order.refund', 'order', orderId, `Refunded sandbox order ${orderId}`);
+  await writeAuditLog(actorUid, 'order.refund', 'order', orderId, `Refunded order ${orderId}`);
 }
 
 /* -------------------- NOTIFICATIONS -------------------- */
@@ -878,11 +1224,33 @@ export async function fetchAllUsersAdmin(): Promise<UserAccount[]> {
   return snap.docs.map((d) => d.data() as UserAccount);
 }
 
-export async function updateUserRoleAdmin(actorUid: string, targetUid: string, role: AcademyRole): Promise<void> {
+export async function updateUserRoleAdmin(
+  actorUid: string,
+  targetUid: string,
+  role: AcademyRole,
+  syncAdminRegistry = false
+): Promise<void> {
   await updateDoc(doc(db, 'users', targetUid), {
     role,
     updatedAt: serverTimestamp(),
   }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `users/${targetUid}`));
+  if (syncAdminRegistry) {
+    const adminRef = doc(db, 'admins', targetUid);
+    if (role === 'admin' || role === 'super_admin') {
+      await setDoc(adminRef, {
+        uid: targetUid,
+        role,
+        updatedBy: actorUid,
+        updatedAt: serverTimestamp(),
+      }).catch(() => {
+        // Non-blocking: only the bootstrapped admin can write /admins
+      });
+    } else {
+      await deleteDoc(adminRef).catch(() => {
+        // Non-blocking: doc may not exist or caller is not bootstrapped admin
+      });
+    }
+  }
   await writeAuditLog(actorUid, 'user.role_change', 'user', targetUid, `Changed role to ${role}`);
 }
 
@@ -1177,7 +1545,7 @@ export async function createTeacherAdmin(
       languages: data.languages?.slice(0, 10) || ['Arabic', 'English'],
       ageGroups: data.ageGroups?.slice(0, 5) || ['adults'],
       levels: data.levels?.slice(0, 10) || ['A1', 'A2', 'B1'],
-      avatarUrl: data.avatarUrl ? data.avatarUrl.slice(0, 300) : undefined,
+      avatarUrl: data.avatarUrl ? data.avatarUrl.slice(0, 95000) : undefined,
       status: data.status,
     })
   ).catch((err) => handleFirestoreError(err, OperationType.CREATE, `public_teachers/${id}`));
@@ -1203,7 +1571,7 @@ export async function updateTeacherAdmin(
       languages: data.languages?.slice(0, 10),
       ageGroups: data.ageGroups?.slice(0, 5),
       levels: data.levels?.slice(0, 10),
-      avatarUrl: data.avatarUrl !== undefined ? data.avatarUrl.slice(0, 300) : undefined,
+      avatarUrl: data.avatarUrl !== undefined ? data.avatarUrl.slice(0, 95000) : undefined,
       status: data.status,
     })
   ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `public_teachers/${teacherId}`));
@@ -1286,6 +1654,116 @@ export async function deletePlanAdmin(actorUid: string, planId: string, label: s
     handleFirestoreError(err, OperationType.DELETE, `plans/${planId}`)
   );
   await writeAuditLog(actorUid, 'plan.delete', 'plan', planId, `Deleted plan ${label}`);
+}
+
+/* ---- Testimonials CRUD ---- */
+
+export async function fetchAllTestimonialsAdmin(): Promise<Testimonial[]> {
+  const snap = await getDocs(query(collection(db, 'testimonials'), limit(40))).catch((err) =>
+    handleFirestoreError(err, OperationType.LIST, 'testimonials')
+  );
+  return snap.docs
+    .map((d) => d.data() as Testimonial)
+    .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+}
+
+export async function createTestimonialAdmin(
+  actorUid: string,
+  data: {
+    authorName: string;
+    roleEn: string;
+    roleAr: string;
+    quoteEn: string;
+    quoteAr: string;
+    location?: string;
+    rating: number;
+    featured?: boolean;
+    status: 'published' | 'draft';
+  }
+): Promise<string> {
+  const id = genId('tst');
+  await setDoc(
+    doc(db, 'testimonials', id),
+    cleanObject({
+      id,
+      authorName: data.authorName.trim().slice(0, 100),
+      roleEn: data.roleEn.trim().slice(0, 100),
+      roleAr: data.roleAr.trim().slice(0, 100),
+      quoteEn: data.quoteEn.trim().slice(0, 420),
+      quoteAr: data.quoteAr.trim().slice(0, 420),
+      location: data.location?.trim() ? data.location.trim().slice(0, 80) : undefined,
+      rating: Math.max(1, Math.min(5, Math.round(data.rating))),
+      featured: Boolean(data.featured),
+      status: data.status,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  ).catch((err) => handleFirestoreError(err, OperationType.CREATE, `testimonials/${id}`));
+  await writeAuditLog(
+    actorUid,
+    'testimonial.create',
+    'testimonial',
+    id,
+    `Added testimonial from ${data.authorName}`
+  );
+  return id;
+}
+
+export async function updateTestimonialAdmin(
+  actorUid: string,
+  testimonialId: string,
+  data: Partial<{
+    authorName: string;
+    roleEn: string;
+    roleAr: string;
+    quoteEn: string;
+    quoteAr: string;
+    location?: string;
+    rating: number;
+    featured?: boolean;
+    status: 'published' | 'draft';
+  }>
+): Promise<void> {
+  await updateDoc(
+    doc(db, 'testimonials', testimonialId),
+    cleanObject({
+      authorName: data.authorName !== undefined ? data.authorName.trim().slice(0, 100) : undefined,
+      roleEn: data.roleEn !== undefined ? data.roleEn.trim().slice(0, 100) : undefined,
+      roleAr: data.roleAr !== undefined ? data.roleAr.trim().slice(0, 100) : undefined,
+      quoteEn: data.quoteEn !== undefined ? data.quoteEn.trim().slice(0, 420) : undefined,
+      quoteAr: data.quoteAr !== undefined ? data.quoteAr.trim().slice(0, 420) : undefined,
+      location: data.location !== undefined ? data.location.trim().slice(0, 80) : undefined,
+      rating:
+        data.rating !== undefined ? Math.max(1, Math.min(5, Math.round(data.rating))) : undefined,
+      featured: data.featured,
+      status: data.status,
+      updatedAt: serverTimestamp(),
+    })
+  ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `testimonials/${testimonialId}`));
+  await writeAuditLog(
+    actorUid,
+    'testimonial.update',
+    'testimonial',
+    testimonialId,
+    `Updated testimonial ${data.authorName || testimonialId}`
+  );
+}
+
+export async function deleteTestimonialAdmin(
+  actorUid: string,
+  testimonialId: string,
+  label: string
+): Promise<void> {
+  await deleteDoc(doc(db, 'testimonials', testimonialId)).catch((err) =>
+    handleFirestoreError(err, OperationType.DELETE, `testimonials/${testimonialId}`)
+  );
+  await writeAuditLog(
+    actorUid,
+    'testimonial.delete',
+    'testimonial',
+    testimonialId,
+    `Removed testimonial from ${label}`
+  );
 }
 
 export async function issueCertificateAdmin(
@@ -1404,4 +1882,224 @@ export async function updateSupportTicketStatus(
     status,
     updatedAt: serverTimestamp(),
   }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `support_tickets/${ticketId}`));
+}
+
+/* -------------------- TEACHER & STAFF JOIN REQUESTS -------------------- */
+
+const STAFF_ROLE_LABELS: Record<RequestableStaffRole, { ar: string; en: string }> = {
+  teacher: { ar: 'معلم لغة عربية', en: 'Arabic Teacher' },
+  academic_supervisor: { ar: 'مشرف أكاديمي', en: 'Academic Supervisor' },
+  academic_manager: { ar: 'مدير أكاديمي', en: 'Academic Manager' },
+  content_manager: { ar: 'مدير محتوى ومناهج', en: 'Content Manager' },
+  support_agent: { ar: 'مسؤول دعم فني', en: 'Support Agent' },
+  finance_manager: { ar: 'مدير مالي', en: 'Finance Manager' },
+};
+
+export function getStaffRoleLabel(role: RequestableStaffRole, lang: InterfaceLanguage): string {
+  return STAFF_ROLE_LABELS[role]?.[lang] || role;
+}
+
+export async function getMyRoleRequest(uid: string): Promise<RoleRequest | null> {
+  const id = `req_${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'role_requests', id));
+    return snap.exists() ? (snap.data() as RoleRequest) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `role_requests/${id}`);
+  }
+}
+
+export async function submitOrResubmitRoleRequest(params: {
+  requesterUid: string;
+  requesterEmail: string;
+  requesterName: string;
+  requestedRole: RequestableStaffRole;
+  qualification?: string;
+  experienceYears?: number;
+  languages?: string;
+  bio?: string;
+  lang: InterfaceLanguage;
+}): Promise<RoleRequest> {
+  const id = `req_${params.requesterUid}`;
+  const ref = doc(db, 'role_requests', id);
+  const existingSnap = await getDoc(ref).catch((err) =>
+    handleFirestoreError(err, OperationType.GET, `role_requests/${id}`)
+  );
+
+  const commonFields = cleanObject({
+    requesterName: params.requesterName.trim().slice(0, 120),
+    requestedRole: params.requestedRole,
+    qualification: params.qualification?.trim() ? params.qualification.trim().slice(0, 200) : undefined,
+    experienceYears:
+      typeof params.experienceYears === 'number' && !Number.isNaN(params.experienceYears)
+        ? Math.max(0, Math.min(60, Math.round(params.experienceYears)))
+        : undefined,
+    languages: params.languages?.trim() ? params.languages.trim().slice(0, 200) : undefined,
+    bio: params.bio?.trim() ? params.bio.trim().slice(0, 800) : undefined,
+    status: 'pending' as const,
+    updatedAt: serverTimestamp(),
+  });
+
+  if (existingSnap.exists()) {
+    await updateDoc(ref, commonFields).catch((err) =>
+      handleFirestoreError(err, OperationType.UPDATE, `role_requests/${id}`)
+    );
+  } else {
+    await setDoc(
+      ref,
+      cleanObject({
+        id,
+        requesterUid: params.requesterUid,
+        requesterEmail: params.requesterEmail.trim().slice(0, 160),
+        ...commonFields,
+        createdAt: serverTimestamp(),
+      })
+    ).catch((err) => handleFirestoreError(err, OperationType.CREATE, `role_requests/${id}`));
+  }
+
+  void sendEmailSilently({
+    template: 'role_request_received',
+    lang: params.lang,
+    recipientName: params.requesterName,
+    requestedRoleLabel: getStaffRoleLabel(params.requestedRole, params.lang),
+  });
+
+  const updatedSnap = await getDoc(ref).catch((err) =>
+    handleFirestoreError(err, OperationType.GET, `role_requests/${id}`)
+  );
+  return updatedSnap.data() as RoleRequest;
+}
+
+export async function fetchAllRoleRequestsAdmin(): Promise<RoleRequest[]> {
+  const snap = await getDocs(query(collection(db, 'role_requests'), limit(80))).catch((err) =>
+    handleFirestoreError(err, OperationType.LIST, 'role_requests')
+  );
+  return snap.docs
+    .map((d) => d.data() as RoleRequest)
+    .sort((a, b) => {
+      if (a.status === 'pending' && b.status !== 'pending') return -1;
+      if (a.status !== 'pending' && b.status === 'pending') return 1;
+      const ta = a.updatedAt?.toMillis?.() ?? 0;
+      const tb = b.updatedAt?.toMillis?.() ?? 0;
+      return tb - ta;
+    });
+}
+
+export async function reviewRoleRequestAdmin(params: {
+  actorUid: string;
+  request: RoleRequest;
+  decision: 'approved' | 'rejected';
+  adminNote?: string;
+  createPublicTeacherCard?: boolean;
+  sendDecisionEmail?: boolean;
+  lang: InterfaceLanguage;
+}): Promise<void> {
+  const { actorUid, request, decision } = params;
+  const note = params.adminNote?.trim() ? params.adminNote.trim().slice(0, 400) : undefined;
+  const reqRef = doc(db, 'role_requests', request.id);
+
+  if (decision === 'approved') {
+    await updateDoc(doc(db, 'users', request.requesterUid), {
+      role: request.requestedRole,
+      updatedAt: serverTimestamp(),
+    }).catch((err) =>
+      handleFirestoreError(err, OperationType.UPDATE, `users/${request.requesterUid}`)
+    );
+
+    if (request.requestedRole === 'teacher' && params.createPublicTeacherCard) {
+      const teacherId = `tch_${request.requesterUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20)}`;
+      const langList = request.languages
+        ? request.languages
+            .split(/[,،/]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 10)
+        : ['Arabic', 'English'];
+      await setDoc(
+        doc(db, 'public_teachers', teacherId),
+        cleanObject({
+          id: teacherId,
+          displayName: request.requesterName.slice(0, 120),
+          titleEn: 'Certified Arabic Educator',
+          titleAr: 'معلم لغة عربية معتمد',
+          bioEn: request.bio?.slice(0, 500),
+          bioAr: request.bio?.slice(0, 500),
+          qualification: request.qualification?.slice(0, 160),
+          experienceYears: request.experienceYears ?? 0,
+          languages: langList.length > 0 ? langList : ['Arabic'],
+          ageGroups: ['kids', 'adults'],
+          levels: ['Pre-A1', 'A1', 'A2'],
+          status: 'inactive',
+        }),
+        { merge: true }
+      ).catch(() => {
+        // Non-blocking: admin can still publish or edit teacher card in Catalog tab
+      });
+    }
+  }
+
+  await updateDoc(
+    reqRef,
+    cleanObject({
+      status: decision,
+      adminNote: note,
+      reviewedByUid: actorUid,
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `role_requests/${request.id}`));
+
+  const notifId = genId('ntf');
+  const roleLabelAr = getStaffRoleLabel(request.requestedRole, 'ar');
+  const roleLabelEn = getStaffRoleLabel(request.requestedRole, 'en');
+  await setDoc(
+    doc(db, 'notifications', notifId),
+    cleanObject({
+      id: notifId,
+      recipientUid: request.requesterUid,
+      titleAr:
+        decision === 'approved'
+          ? `تمت الموافقة على ترقية حسابك إلى ${roleLabelAr}`
+          : 'تحديث بخصوص طلب الانضمام',
+      titleEn:
+        decision === 'approved'
+          ? `Your account was promoted to ${roleLabelEn}`
+          : 'Update on your team application',
+      bodyAr:
+        note ||
+        (decision === 'approved'
+          ? 'يمكنك الآن الدخول إلى بوابتك الجديدة من القائمة الرئيسية.'
+          : 'يمكنك تحديث بياناتك وإعادة التقديم لاحقاً.'),
+      bodyEn:
+        note ||
+        (decision === 'approved'
+          ? 'You can now access your new portal from your account.'
+          : 'You may update your details and reapply later.'),
+      category: 'system',
+      read: false,
+      createdAt: serverTimestamp(),
+    })
+  ).catch(() => {
+    // Non-blocking notification
+  });
+
+  await writeAuditLog(
+    actorUid,
+    decision === 'approved' ? 'role_request.approve' : 'role_request.reject',
+    'role_request',
+    request.id,
+    `${decision === 'approved' ? 'Approved' : 'Rejected'} ${request.requestedRole} request for ${request.requesterEmail}`
+  );
+
+  if (params.sendDecisionEmail) {
+    void sendEmailSilently({
+      template: 'role_request_status',
+      lang: params.lang,
+      recipientEmail: request.requesterEmail,
+      recipientName: request.requesterName,
+      requestedRoleLabel: getStaffRoleLabel(request.requestedRole, params.lang),
+      decision,
+      adminNote: note,
+    });
+  }
 }

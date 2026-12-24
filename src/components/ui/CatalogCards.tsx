@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Circle, Clock, Globe2, GraduationCap, PlayCircle } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Circle, Clock, Globe2, GraduationCap, Lock, PlayCircle } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { getTeacherAvatarFallback } from '@/src/data/seedCatalog';
 import type { Course, Lesson, LessonProgress, Program, PublicTeacher } from '@/src/types/academy';
@@ -141,11 +141,13 @@ export function CourseCard({
   course,
   lessons,
   progressList,
+  hasFullAccess = true,
   onSelectLesson,
 }: {
   course: Course;
   lessons: Lesson[];
   progressList: LessonProgress[];
+  hasFullAccess?: boolean;
   onSelectLesson: (lesson: Lesson) => void;
 }) {
   const { lang } = useI18n();
@@ -190,22 +192,36 @@ export function CourseCard({
         {lessons.map((lesson) => {
           const lp = progressList.find((p) => p.lessonId === lesson.id);
           const isDone = lp?.status === 'completed';
+          const isLocked = !hasFullAccess && !lesson.isFreePreview;
           return (
             <button
               key={lesson.id}
               type="button"
               onClick={() => onSelectLesson(lesson)}
-              className="group/row w-full py-3.5 flex items-center justify-between gap-3 text-start hover:bg-academy-canvas px-2.5 -mx-2.5 rounded-[10px] transition-colors cursor-pointer"
+              className={`group/row w-full py-3.5 flex items-center justify-between gap-3 text-start hover:bg-academy-canvas px-2.5 -mx-2.5 rounded-[10px] transition-colors cursor-pointer ${
+                isLocked ? 'opacity-80' : ''
+              }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <CheckCircle2
-                  className={`w-4 h-4 shrink-0 ${
-                    isDone ? 'text-academy-success' : 'text-academy-border-strong'
-                  }`}
-                />
+                {isLocked ? (
+                  <Lock className="w-4 h-4 shrink-0 text-amber-600" />
+                ) : (
+                  <CheckCircle2
+                    className={`w-4 h-4 shrink-0 ${
+                      isDone ? 'text-academy-success' : 'text-academy-border-strong'
+                    }`}
+                  />
+                )}
                 <div className="min-w-0">
-                  <div className="text-sm text-academy-ink font-medium truncate">
-                    {lang === 'ar' ? lesson.titleAr : lesson.titleEn}
+                  <div className="text-sm text-academy-ink font-medium truncate flex items-center gap-2">
+                    <span className="truncate">
+                      {lang === 'ar' ? lesson.titleAr : lesson.titleEn}
+                    </span>
+                    {!hasFullAccess && lesson.isFreePreview && (
+                      <span className="text-[10px] font-semibold text-academy-emerald bg-academy-emerald/10 px-1.5 py-0.5 rounded shrink-0">
+                        {lang === 'ar' ? 'مجاني' : 'Free'}
+                      </span>
+                    )}
                   </div>
                   {(lesson.moduleTitleEn || lesson.moduleTitleAr) && (
                     <div className="text-[11px] text-academy-subtle truncate">
@@ -215,7 +231,15 @@ export function CourseCard({
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-academy-subtle shrink-0">
-                <span>{lp ? `${lp.bestScore}%` : `${lesson.estimatedMinutes ?? 15}m`}</span>
+                <span>
+                  {isLocked
+                    ? lang === 'ar'
+                      ? 'مقفول'
+                      : 'Locked'
+                    : lp
+                    ? `${lp.bestScore}%`
+                    : `${lesson.estimatedMinutes ?? 15}m`}
+                </span>
                 <ChevronRight
                   className={`w-3.5 h-3.5 text-academy-border-strong group-hover/row:text-academy-emerald transition-transform duration-150 ${
                     lang === 'ar'
@@ -309,6 +333,7 @@ export function LearningPathStep({
   title,
   meta,
   state,
+  locked = false,
   isLast,
   onClick,
 }: {
@@ -316,6 +341,7 @@ export function LearningPathStep({
   title: string;
   meta: string;
   state: 'completed' | 'current' | 'upcoming';
+  locked?: boolean;
   isLast: boolean;
   onClick: () => void;
 }) {
@@ -327,14 +353,18 @@ export function LearningPathStep({
           onClick={onClick}
           aria-label={`Open ${title}`}
           className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 border ${
-            state === 'completed'
+            locked
+              ? 'bg-amber-50 border-amber-300 text-amber-600'
+              : state === 'completed'
               ? 'bg-academy-success/12 border-academy-success/40 text-academy-success'
               : state === 'current'
               ? 'bg-academy-emerald border-academy-emerald text-white shadow-[var(--shadow-soft)]'
               : 'bg-academy-canvas border-academy-border-strong text-academy-subtle hover:border-academy-emerald'
           }`}
         >
-          {state === 'completed' ? (
+          {locked ? (
+            <Lock className="w-3.5 h-3.5" />
+          ) : state === 'completed' ? (
             <CheckCircle2 className="w-4 h-4" />
           ) : state === 'current' ? (
             <PlayCircle className="w-4 h-4" />

@@ -1,7 +1,10 @@
-import { useState } from 'react';
-import { Sparkles, Volume2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Headphones, PenLine, Volume2 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { DhadMascot } from '@/src/components/ui/DhadMascot';
+import { DHAD_EASE, EditorialReveal } from '@/src/components/ui/MotionPrimitives';
+import { ArabicTracingCanvas } from '@/src/components/public/ArabicTracingCanvas';
 
 interface LetterTile {
   id: string;
@@ -12,13 +15,10 @@ interface LetterTile {
   translit: string;
   meaningEn: string;
   meaningAr: string;
-  bgClass: string;
-  borderClass: string;
-  textClass: string;
-  shadowColor: string;
+  accentHex: string;
 }
 
-const KIDS_LETTERS: LetterTile[] = [
+const LETTERS: LetterTile[] = [
   {
     id: 'dad',
     letter: 'ض',
@@ -27,11 +27,8 @@ const KIDS_LETTERS: LetterTile[] = [
     wordAr: 'ضِفْدَع',
     translit: 'Difdaʿ',
     meaningEn: 'Frog',
-    meaningAr: 'ضفدع',
-    bgClass: 'bg-[#E4F6F1] hover:bg-[#D4F0E8]',
-    borderClass: 'border-[#7ACCB9]',
-    textClass: 'text-[#0F6B5C]',
-    shadowColor: '#58B5A0',
+    meaningAr: 'لغة الضاد · ضفدع',
+    accentHex: '#138572',
   },
   {
     id: 'alif',
@@ -42,10 +39,7 @@ const KIDS_LETTERS: LetterTile[] = [
     translit: 'Arnab',
     meaningEn: 'Rabbit',
     meaningAr: 'أرنب',
-    bgClass: 'bg-[#FFF5D9] hover:bg-[#FFEDC0]',
-    borderClass: 'border-[#EBB84D]',
-    textClass: 'text-[#9F680A]',
-    shadowColor: '#D9A02E',
+    accentHex: '#C9973E',
   },
   {
     id: 'ba',
@@ -56,10 +50,7 @@ const KIDS_LETTERS: LetterTile[] = [
     translit: 'Baṭṭa',
     meaningEn: 'Duck',
     meaningAr: 'بطة',
-    bgClass: 'bg-[#E7F3FC] hover:bg-[#D5EAFA]',
-    borderClass: 'border-[#75B4E0]',
-    textClass: 'text-[#1E6291]',
-    shadowColor: '#5399CB',
+    accentHex: '#256B9A',
   },
   {
     id: 'ta',
@@ -70,10 +61,7 @@ const KIDS_LETTERS: LetterTile[] = [
     translit: 'Tuffāḥ',
     meaningEn: 'Apple',
     meaningAr: 'تفاح',
-    bgClass: 'bg-[#FFEBE7] hover:bg-[#FFDBD4]',
-    borderClass: 'border-[#EC8D7E]',
-    textClass: 'text-[#A83B2C]',
-    shadowColor: '#D96F5E',
+    accentHex: '#B84A39',
   },
   {
     id: 'jim',
@@ -84,10 +72,7 @@ const KIDS_LETTERS: LetterTile[] = [
     translit: 'Jamal',
     meaningEn: 'Camel',
     meaningAr: 'جمل',
-    bgClass: 'bg-[#FFF0E0] hover:bg-[#FFE3C7]',
-    borderClass: 'border-[#EAA86B]',
-    textClass: 'text-[#9D5315]',
-    shadowColor: '#D68D4A',
+    accentHex: '#B06A23',
   },
   {
     id: 'shin',
@@ -98,10 +83,7 @@ const KIDS_LETTERS: LetterTile[] = [
     translit: 'Shams',
     meaningEn: 'Sun',
     meaningAr: 'شمس',
-    bgClass: 'bg-[#FFF7D1] hover:bg-[#FFEFB0]',
-    borderClass: 'border-[#E5C243]',
-    textClass: 'text-[#8F6F04]',
-    shadowColor: '#CEAA28',
+    accentHex: '#A67C13',
   },
   {
     id: 'qaf',
@@ -112,10 +94,7 @@ const KIDS_LETTERS: LetterTile[] = [
     translit: 'Qamar',
     meaningEn: 'Moon',
     meaningAr: 'قمر',
-    bgClass: 'bg-[#ECEEF8] hover:bg-[#DDE1F3]',
-    borderClass: 'border-[#8D9AD0]',
-    textClass: 'text-[#2C3E7A]',
-    shadowColor: '#6D7CB8',
+    accentHex: '#2E4074',
   },
   {
     id: 'nun',
@@ -126,116 +105,322 @@ const KIDS_LETTERS: LetterTile[] = [
     translit: 'Najma',
     meaningEn: 'Star',
     meaningAr: 'نجمة',
-    bgClass: 'bg-[#F3ECFB] hover:bg-[#E7DBF7]',
-    borderClass: 'border-[#B292DC]',
-    textClass: 'text-[#5A3A86]',
-    shadowColor: '#9673C4',
+    accentHex: '#5A3A86',
   },
 ];
 
-function speakArabicPhrase(text: string) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+function speakArabicPhrase(text: string, rate: number, onEnd?: () => void) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onEnd?.();
+    return;
+  }
   try {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'ar-SA';
-    utter.rate = 0.78;
+    utter.rate = rate;
+    utter.onend = () => onEnd?.();
+    utter.onerror = () => onEnd?.();
     window.speechSynthesis.speak(utter);
   } catch {
-    // ignore speech synthesis restrictions
+    onEnd?.();
   }
 }
 
 export function ArabicLetterPlayground() {
   const { lang } = useI18n();
-  const [active, setActive] = useState<LetterTile>(KIDS_LETTERS[0]);
-  const [bounceKey, setBounceKey] = useState(0);
+  const [active, setActive] = useState<LetterTile>(LETTERS[0]);
+  const [stageMode, setStageMode] = useState<'listen' | 'trace'>('trace');
+  const [speechSpeed, setSpeechSpeed] = useState<'slow' | 'normal'>('normal');
+  const [speaking, setSpeaking] = useState(false);
+  const [tracedCelebration, setTracedCelebration] = useState(0);
+
+  const playTileAudio = useCallback(
+    (tile: LetterTile, speed: 'slow' | 'normal' = speechSpeed) => {
+      const rate = speed === 'slow' ? 0.55 : 0.86;
+      setSpeaking(true);
+      speakArabicPhrase(`${tile.letterNameAr}. ${tile.wordAr}`, rate, () => setSpeaking(false));
+      window.setTimeout(() => setSpeaking(false), speed === 'slow' ? 3600 : 2600);
+    },
+    [speechSpeed]
+  );
 
   const handleSelect = (tile: LetterTile) => {
     setActive(tile);
-    setBounceKey((k) => k + 1);
-    speakArabicPhrase(`${tile.letterNameAr}. ${tile.wordAr}`);
+    playTileAudio(tile);
   };
+
+  const handleTraceProgress = useCallback((hasStrokes: boolean, count: number) => {
+    if (hasStrokes && count === 1) {
+      setTracedCelebration((k) => k + 1);
+    }
+  }, []);
 
   return (
     <section
-      aria-label={lang === 'ar' ? 'العب مع الحروف العربية' : 'Play with Arabic Letters'}
-      className="relative py-14 sm:py-16 bg-[#FFF9EB] gaa-kids-dots border-b border-academy-border overflow-hidden"
+      aria-label={lang === 'ar' ? 'مختبر الحروف والخط العربي' : 'Arabic Phonetics & Tracing Studio'}
+      className="relative py-20 sm:py-28 bg-[#F6F1E6] border-b border-academy-border overflow-hidden"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#9F680A]">
-              <Sparkles className="w-4 h-4 text-[#E5A024]" />
-              <span>{lang === 'ar' ? 'تجربة تفاعلية للأطفال' : 'Try it now — interactive for kids'}</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-academy-navy tracking-tight">
-              {lang === 'ar'
-                ? 'اضغط على أي حرف واستمع إلى صوته مع صديقك!'
-                : 'Tap any Arabic letter to hear it with your Dhad buddy!'}
-            </h2>
-          </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <EditorialReveal className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          {/* Left / Start: Interactive Spotlight Stage (Listen + Live Trace) */}
+          <div className="lg:col-span-5 flex flex-col">
+            <div className="relative bg-academy-surface border border-academy-border rounded-[28px] p-6 sm:p-8 shadow-[0_20px_50px_rgba(20,36,58,0.06)] flex flex-col items-center text-center overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="w-full h-1 absolute top-0 inset-x-0 transition-colors duration-500"
+                style={{ backgroundColor: active.accentHex }}
+              />
 
-          {/* Active Mascot Speech Stage */}
-          <div className="flex items-center gap-4 bg-white border-2 border-[#EFE4C8] rounded-[26px] p-3.5 pe-5 shadow-[0_8px_24px_rgba(20,36,58,0.06)] shrink-0">
-            <DhadMascot key={bounceKey} size="lg" variant="celebrate" className="w-20 h-20 sm:w-24 sm:h-24 gaa-pop-once" />
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-baseline gap-2.5">
-                <span className={`font-arabic-content text-4xl sm:text-5xl font-bold leading-none ${active.textClass}`}>
-                  {active.letter}
-                </span>
-                <span className="font-arabic-content text-2xl font-bold text-academy-navy">
-                  {active.wordAr}
-                </span>
-              </div>
-              <div className="text-xs sm:text-sm text-academy-muted">
-                <span className="font-semibold text-academy-navy">{active.letterNameAr}</span>
-                {' · '}
-                <span>{lang === 'ar' ? active.meaningAr : `${active.translit} (${active.meaningEn})`}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleSelect(active)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-academy-emerald hover:text-academy-emerald-hover cursor-pointer pt-0.5"
-              >
-                <Volume2 className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'استمع مرة أخرى' : 'Hear it again'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Plump Toy-Style Letter Tiles */}
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-3 sm:gap-4">
-          {KIDS_LETTERS.map((tile) => {
-            const isSelected = active.id === tile.id;
-            return (
-              <button
-                key={tile.id}
-                type="button"
-                onClick={() => handleSelect(tile)}
-                style={{
-                  boxShadow: isSelected
-                    ? `0 2px 0 ${tile.shadowColor}`
-                    : `0 5px 0 ${tile.shadowColor}`,
-                }}
-                className={`group rounded-[22px] border-2 ${tile.bgClass} ${tile.borderClass} aspect-square flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
-                  isSelected ? 'translate-y-[3px] ring-2 ring-academy-navy/15' : 'hover:-translate-y-0.5 active:translate-y-[3px]'
-                }`}
-                aria-label={`${tile.letterNameEn} - ${tile.meaningEn}`}
-              >
-                <span
-                  className={`font-arabic-content text-3xl sm:text-4xl font-bold leading-none ${tile.textClass} transition-transform duration-150 group-hover:scale-110`}
+              {/* Header row: Mode Switcher + Index */}
+              <div className="w-full flex items-center justify-between gap-2 mb-4">
+                <div
+                  role="tablist"
+                  aria-label="Studio mode"
+                  className="inline-flex items-center p-0.5 rounded-full bg-academy-surface-muted border border-academy-border"
                 >
-                  {tile.letter}
+                  {(
+                    [
+                      {
+                        id: 'trace' as const,
+                        icon: <PenLine className="w-3 h-3" />,
+                        label: lang === 'ar' ? 'تتبّع ورسم' : 'Trace',
+                      },
+                      {
+                        id: 'listen' as const,
+                        icon: <Headphones className="w-3 h-3" />,
+                        label: lang === 'ar' ? 'استماع' : 'Listen',
+                      },
+                    ]
+                  ).map((item) => {
+                    const isMode = stageMode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isMode}
+                        onClick={() => setStageMode(item.id)}
+                        className={`relative px-3 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          isMode ? 'text-white' : 'text-academy-muted hover:text-academy-navy'
+                        }`}
+                      >
+                        {isMode && (
+                          <motion.span
+                            layoutId="dhad-studio-mode-pill"
+                            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                            className="absolute inset-0 rounded-full bg-academy-navy"
+                          />
+                        )}
+                        <span className="relative z-10 inline-flex items-center gap-1.5">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="text-[11px] font-mono tabular-nums tracking-[0.12em] text-academy-subtle">
+                  {String(LETTERS.findIndex((l) => l.id === active.id) + 1).padStart(2, '0')} /{' '}
+                  {String(LETTERS.length).padStart(2, '0')}
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-semibold text-academy-muted truncate max-w-[90%]">
-                  {lang === 'ar' ? tile.wordAr : tile.meaningEn}
+              </div>
+
+              {/* Interactive Display / Tracing Pad */}
+              <div className="w-full my-1">
+                <AnimatePresence mode="wait">
+                  {stageMode === 'listen' ? (
+                    <motion.div
+                      key={`listen-${active.id}`}
+                      initial={{ opacity: 0, scale: 0.82, y: 12 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.9, y: -10 }}
+                      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                      className="h-44 sm:h-52 w-full flex items-center justify-center rounded-[20px] bg-[#FCF9F2] border border-academy-border"
+                    >
+                      <span
+                        className="font-arabic-display text-[128px] sm:text-[152px] leading-none select-none"
+                        style={{ color: active.accentHex }}
+                      >
+                        {active.letter}
+                      </span>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={`trace-${active.id}`}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.25, ease: DHAD_EASE }}
+                    >
+                      <ArabicTracingCanvas
+                        letter={active.letter}
+                        accentHex={active.accentHex}
+                        onProgress={handleTraceProgress}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Active Word & Meaning */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`${active.id}-meta`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.24, ease: DHAD_EASE }}
+                  className="space-y-1 py-4 border-b border-academy-border w-full"
+                >
+                  <div className="font-arabic-display text-3xl text-academy-navy leading-tight">
+                    {active.wordAr}
+                  </div>
+                  <div className="text-xs sm:text-sm text-academy-muted">
+                    <span className="font-semibold text-academy-navy">{active.letterNameAr}</span>
+                    <span className="mx-2 text-academy-border-strong">·</span>
+                    <span>
+                      {lang === 'ar' ? active.meaningAr : `${active.translit} — ${active.meaningEn}`}
+                    </span>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Audio Speed Toggle + Listen Button */}
+              <div className="w-full pt-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <DhadMascot
+                    key={`${active.id}-${tracedCelebration}`}
+                    size="xs"
+                    variant="celebrate"
+                    className="w-10 h-10 gaa-pop-once"
+                  />
+                  <div
+                    role="group"
+                    aria-label={lang === 'ar' ? 'سرعة النطق' : 'Playback speed'}
+                    className="inline-flex items-center rounded-full bg-academy-surface-muted border border-academy-border p-0.5 text-[11px] font-medium"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSpeechSpeed('slow');
+                        playTileAudio(active, 'slow');
+                      }}
+                      className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                        speechSpeed === 'slow'
+                          ? 'bg-academy-surface text-academy-navy font-semibold shadow-sm'
+                          : 'text-academy-subtle hover:text-academy-navy'
+                      }`}
+                    >
+                      {lang === 'ar' ? 'بطيء' : 'Slow'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSpeechSpeed('normal');
+                        playTileAudio(active, 'normal');
+                      }}
+                      className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                        speechSpeed === 'normal'
+                          ? 'bg-academy-surface text-academy-navy font-semibold shadow-sm'
+                          : 'text-academy-subtle hover:text-academy-navy'
+                      }`}
+                    >
+                      {lang === 'ar' ? 'عادي' : 'Normal'}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => playTileAudio(active)}
+                  aria-label={lang === 'ar' ? 'استمع مرة أخرى' : 'Listen again'}
+                  className="relative inline-flex items-center gap-2 rounded-full bg-academy-navy hover:bg-academy-emerald text-white px-4 py-2 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  {speaking && (
+                    <span
+                      aria-hidden="true"
+                      className="dhad-ripple absolute inset-0 rounded-full border-2 border-academy-emerald pointer-events-none"
+                    />
+                  )}
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'استمع' : 'Listen'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right / End: Editorial Copy + Tactile Architectural Keys */}
+          <div className="lg:col-span-7 space-y-8">
+            <div className="space-y-4 max-w-xl">
+              <div className="flex items-center gap-3 text-xs font-semibold text-academy-emerald">
+                <span className="w-7 h-px bg-academy-emerald" aria-hidden="true" />
+                <span>
+                  {lang === 'ar'
+                    ? 'مختبر النطق والخط التفاعلي'
+                    : 'Interactive Phonetics & Tracing Studio'}
                 </span>
-              </button>
-            );
-          })}
-        </div>
+              </div>
+
+              <h2 className="font-display-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold text-academy-navy leading-[1.18]">
+                {lang === 'ar'
+                  ? 'ارسم الحرف بيدك، واسمع نطقه بالسرعة المناسبة'
+                  : 'Trace every curve. Hear Arabic at your pace.'}
+              </h2>
+
+              <p className="text-sm sm:text-base text-academy-muted leading-relaxed">
+                {lang === 'ar'
+                  ? 'اختر أي حرف لتجربة تتبّع شكله على سطور الخط العربي بإصبعك أو الفأرة، واستمع إلى نطقه بالسرعة البطيئة لتثبيت مخارج الحروف للأطفال.'
+                  : 'Select any letter to trace its classic calligraphic outline on guided baselines, and toggle between slow and natural native pronunciation.'}
+              </p>
+            </div>
+
+            {/* Minimalist Tactile Keys Grid */}
+            <div className="grid grid-cols-4 gap-3 sm:gap-4 max-w-2xl">
+              {LETTERS.map((tile) => {
+                const isSelected = active.id === tile.id;
+                return (
+                  <motion.button
+                    key={tile.id}
+                    type="button"
+                    whileHover={{ y: -3 }}
+                    whileTap={{ scale: 0.96, y: 1 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                    onClick={() => handleSelect(tile)}
+                    aria-label={`${tile.letterNameEn} — ${tile.meaningEn}`}
+                    className={`relative aspect-square rounded-[20px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-academy-navy text-white shadow-[0_14px_28px_rgba(20,36,58,0.18)]'
+                        : 'bg-academy-surface border border-academy-border text-academy-navy hover:border-academy-navy/30'
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="dhad-letter-active-ring"
+                        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                        className="absolute inset-0 rounded-[20px] ring-2 ring-academy-gold/75 ring-offset-2 ring-offset-[#F6F1E6] pointer-events-none"
+                      />
+                    )}
+                    <span
+                      className="font-arabic-display text-4xl sm:text-5xl leading-none"
+                      style={{ color: isSelected ? '#FFFFFF' : tile.accentHex }}
+                    >
+                      {tile.letter}
+                    </span>
+                    <span
+                      className={`text-[11px] font-medium ${
+                        isSelected ? 'text-white/80' : 'text-academy-subtle'
+                      }`}
+                    >
+                      {lang === 'ar' ? tile.wordAr : tile.meaningEn}
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
+        </EditorialReveal>
       </div>
     </section>
   );
