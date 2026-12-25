@@ -8,6 +8,9 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  setLogLevel,
   collection,
   getDocsFromServer,
   limit,
@@ -17,9 +20,15 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
+// Reduce SDK internal transient retry noise in browser console while preserving error visibility
+setLogLevel('error');
+
 export const db = initializeFirestore(
   app,
-  { experimentalForceLongPolling: true },
+  {
+    experimentalAutoDetectLongPolling: true,
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  },
   firebaseConfig.firestoreDatabaseId
 );
 export const auth = getAuth(app);
@@ -124,15 +133,21 @@ export function parseFirestoreErrorMessage(raw: string): string {
 }
 
 export async function testConnection(): Promise<boolean> {
+  const q = query(collection(db, 'programs'), limit(1));
   try {
-    const q = query(collection(db, 'programs'), limit(1));
     await getDocsFromServer(q);
     return true;
-  } catch (err) {
-    if (err instanceof Error && (err.message.includes('offline') || err.message.includes('unavailable'))) {
-      console.warn('Firestore connection check failed:', err.message);
+  } catch {
+    try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+      await getDocsFromServer(q);
+      return true;
+    } catch (err) {
+      if (err instanceof Error && (err.message.includes('offline') || err.message.includes('unavailable'))) {
+        console.warn('Firestore connection check failed:', err.message);
+      }
+      return false;
     }
-    return false;
   }
 }
 

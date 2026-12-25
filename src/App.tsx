@@ -26,6 +26,7 @@ import type {
   Testimonial,
 } from '@/src/types/academy';
 import { PublicLandingPage } from '@/src/pages/public/PublicLandingPage';
+import { PlatformGuidePage } from '@/src/pages/public/PlatformGuidePage';
 import { PlacementTestPage } from '@/src/pages/public/PlacementTestPage';
 import { OnboardingPage } from '@/src/pages/portals/OnboardingPage';
 import { StudentPortal } from '@/src/pages/portals/StudentPortal';
@@ -285,6 +286,10 @@ function AcademyAppShell() {
   };
 
   const handleSwitchPortal = (next: PortalView) => {
+    if (next === 'guide' || next === 'public') {
+      setView(next);
+      return;
+    }
     if (!isAdmin && account && defaultPortalForRole(account.role) !== next) {
       notify('Access restricted to your assigned academy role.', 'error');
       return;
@@ -298,6 +303,22 @@ function AcademyAppShell() {
         <DhadMascot size="lg" floating />
         <div className="text-sm text-academy-navy font-semibold">Loading Dhad…</div>
       </div>
+    );
+  }
+
+  if (view === 'guide') {
+    return (
+      <>
+        <SeoHeadSync view={view} />
+        <PlatformGuidePage
+          isAuthenticated={Boolean(user)}
+          isAdmin={isAdmin}
+          onBackHome={() => setView('public')}
+          onOpenPortal={() => { void handleOpenPortal(); }}
+          onOpenAdmin={() => { void handleOpenAdmin(); }}
+          onStartPlacement={() => setView('placement')}
+        />
+      </>
     );
   }
 
@@ -460,6 +481,7 @@ function AcademyAppShell() {
         onSignOut={handleSignOut}
         onOpenPortal={() => { void handleOpenPortal(); }}
         onOpenAdmin={() => { void handleOpenAdmin(); }}
+        onOpenGuide={() => setView('guide')}
         onStartPlacement={() => setView('placement')}
         onSelectPlan={handleSelectPlan}
       />
