@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { playArabicSpeech } from '@/src/lib/arabicTts';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Headphones, PenLine, Volume2 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
@@ -109,22 +110,13 @@ const LETTERS: LetterTile[] = [
   },
 ];
 
-function speakArabicPhrase(text: string, rate: number, onEnd?: () => void) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    onEnd?.();
-    return;
-  }
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'ar-SA';
-    utter.rate = rate;
-    utter.onend = () => onEnd?.();
-    utter.onerror = () => onEnd?.();
-    window.speechSynthesis.speak(utter);
-  } catch {
-    onEnd?.();
-  }
+function speakArabicPhrase(text: string, rate: number, onStart?: () => void, onEnd?: () => void) {
+  void playArabicSpeech({
+    text,
+    rate,
+    onStart,
+    onEnd,
+  });
 }
 
 export function ArabicLetterPlayground() {
@@ -139,8 +131,12 @@ export function ArabicLetterPlayground() {
     (tile: LetterTile, speed: 'slow' | 'normal' = speechSpeed) => {
       const rate = speed === 'slow' ? 0.55 : 0.86;
       setSpeaking(true);
-      speakArabicPhrase(`${tile.letterNameAr}. ${tile.wordAr}`, rate, () => setSpeaking(false));
-      window.setTimeout(() => setSpeaking(false), speed === 'slow' ? 3600 : 2600);
+      speakArabicPhrase(
+        `${tile.letterNameAr}. ${tile.wordAr}`,
+        rate,
+        () => setSpeaking(true),
+        () => setSpeaking(false)
+      );
     },
     [speechSpeed]
   );

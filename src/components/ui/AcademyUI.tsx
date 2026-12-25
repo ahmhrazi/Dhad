@@ -13,10 +13,12 @@ import {
   Info,
   X,
   Volume2,
+  Loader2,
   Globe,
   AlertTriangle,
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
+import { playArabicSpeech, stopArabicSpeech } from '@/src/lib/arabicTts';
 import dhadLogoMark from '@/src/assets/images/dad_logo_academic_1797886524711.jpg';
 
 /* ---------------- Toast Notification System ---------------- */
@@ -320,17 +322,28 @@ export function ArabicAudioButton({
   rate?: number;
 }) {
   const [speaking, setSpeaking] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handlePlay = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'ar-SA';
-    utter.rate = rate;
-    utter.onstart = () => setSpeaking(true);
-    utter.onend = () => setSpeaking(false);
-    utter.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(utter);
+    if (speaking || loading) {
+      stopArabicSpeech();
+      setLoading(false);
+      setSpeaking(false);
+      return;
+    }
+    void playArabicSpeech({
+      text,
+      rate,
+      onLoading: (next) => setLoading(next),
+      onStart: () => {
+        setLoading(false);
+        setSpeaking(true);
+      },
+      onEnd: () => {
+        setLoading(false);
+        setSpeaking(false);
+      },
+    });
   };
 
   return (
@@ -340,14 +353,18 @@ export function ArabicAudioButton({
       className={`inline-flex items-center gap-1.5 font-medium rounded-[10px] border transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap ${
         size === 'md' ? 'text-sm px-3.5 py-2 min-h-[40px]' : 'text-xs px-2.5 py-1.5 min-h-[34px]'
       } ${
-        speaking
+        speaking || loading
           ? 'border-academy-emerald bg-academy-emerald/10 text-academy-emerald'
           : 'border-academy-border bg-academy-surface text-academy-navy hover:bg-academy-surface-muted hover:border-academy-border-strong'
       }`}
       title="Listen to pronunciation"
       aria-label={label || 'Listen to Arabic pronunciation'}
     >
-      <Volume2 className={`w-3.5 h-3.5 shrink-0 ${speaking ? 'text-academy-emerald' : ''}`} />
+      {loading ? (
+        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-academy-emerald" />
+      ) : (
+        <Volume2 className={`w-3.5 h-3.5 shrink-0 ${speaking ? 'text-academy-emerald' : ''}`} />
+      )}
       {label !== '' && <span>{label || 'Listen'}</span>}
     </button>
   );
