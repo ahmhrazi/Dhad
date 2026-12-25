@@ -215,11 +215,28 @@ function AcademyAppShell() {
       return null;
     } catch (err) {
       const code = (err as { code?: string })?.code;
+      const rawMessage = err instanceof Error ? err.message : '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return 'تم إغلاق نافذة تسجيل الدخول قبل إكمالها. اضغط مرة أخرى للمتابعة.';
       }
+      if (code === 'auth/popup-blocked') {
+        return 'قام المتصفح بحظر نافذة تسجيل الدخول المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.';
+      }
+      if (code === 'auth/unauthorized-domain') {
+        return `هذا النطاق (${window.location.hostname}) غير مضاف ضمن النطاقات المصرّح بها في إعدادات Firebase Authentication (Authorized domains).`;
+      }
+      if (code === 'auth/network-request-failed') {
+        return 'تعذر الاتصال بخدمة تسجيل الدخول. تحقق من اتصال الإنترنت أو تعطيل مانع الإعلانات/VPN وأعد المحاولة.';
+      }
+      if (code === 'auth/operation-not-allowed') {
+        return 'تسجيل الدخول عبر Google غير مفعّل حالياً في إعدادات Firebase Authentication.';
+      }
+      if (rawMessage.includes('Missing or insufficient permissions')) {
+        return 'تم تسجيل الدخول عبر Google، لكن تعذر حفظ أو قراءة ملف الحساب بسبب صلاحيات قاعدة البيانات.';
+      }
       console.error('Sign in failed:', err);
-      return 'تعذر تسجيل الدخول الآن. يرجى التأكد من السماح بالنوافذ المنبثقة والمحاولة مجدداً.';
+      const detail = code ? ` (${code})` : '';
+      return `تعذر تسجيل الدخول الآن${detail}. تأكد من السماح بالنوافذ المنبثقة أو افتح الموقع في متصفح Chrome العادي وحاول مجدداً.`;
     }
   };
 
