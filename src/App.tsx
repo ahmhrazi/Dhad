@@ -215,6 +215,21 @@ function AcademyAppShell() {
     } catch (err) {
       const code = (err as { code?: string })?.code;
       const rawMessage = err instanceof Error ? err.message : '';
+
+      // Parse structured FirestoreErrorInfo thrown after Google sign-in succeeds
+      let firestoreErrText = '';
+      if (rawMessage.trim().startsWith('{')) {
+        try {
+          const parsed = JSON.parse(rawMessage) as { error?: string; path?: string };
+          if (typeof parsed?.error === 'string') {
+            firestoreErrText = parsed.error;
+          }
+        } catch {
+          // ignore non-JSON message
+        }
+      }
+      const lowerFirestore = firestoreErrText.toLowerCase();
+
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return 'تم إغلاق نافذة تسجيل الدخول قبل إكمالها. اضغط مرة أخرى للمتابعة.';
       }
@@ -230,11 +245,33 @@ function AcademyAppShell() {
       if (code === 'auth/operation-not-allowed') {
         return 'تسجيل الدخول عبر Google غير مفعّل حالياً في إعدادات Firebase Authentication.';
       }
-      if (rawMessage.includes('Missing or insufficient permissions')) {
+      if (code === 'auth/web-storage-unsupported') {
+        return 'المتصفح يمنع تخزين بيانات الجلسة (Cookies / Storage). فعّل ملفات تعريف الارتباط أو جرّب خارج الوضع الخفي.';
+      }
+      if (code === 'auth/internal-error') {
+        return 'حدث خطأ داخلي في نافذة Google (auth/internal-error). غالباً سببه إضافة مانع إعلانات أو حظر ملفات تعريف الارتباط للطرف الثالث في المتصفح.';
+      }
+      if (code === 'auth/account-exists-with-different-credential') {
+        return 'هذا البريد الإلكتروني مرتبط بطريقة تسجيل دخول مختلفة. جرّب استخدام الحساب المرتبط سابقاً.';
+      }
+      if (code === 'auth/user-disabled') {
+        return 'تم تعطيل هذا الحساب. يرجى التواصل مع إدارة الأكاديمية.';
+      }
+      if (lowerFirestore.includes('offline') || lowerFirestore.includes('unavailable') || lowerFirestore.includes('network')) {
+        return 'تم التحقق من حساب Google، لكن تعذر الاتصال بقاعدة البيانات (انقطاع أو VPN/مانع إعلانات). أعد المحاولة بعد إيقاف الـ VPN أو تحديث الصفحة.';
+      }
+      if (
+        rawMessage.includes('Missing or insufficient permissions') ||
+        lowerFirestore.includes('permission')
+      ) {
         return 'تم تسجيل الدخول عبر Google، لكن تعذر حفظ أو قراءة ملف الحساب بسبب صلاحيات قاعدة البيانات.';
       }
       console.error('Sign in failed:', err);
-      const detail = code ? ` (${code})` : '';
+      const detail = code
+        ? ` (${code})`
+        : firestoreErrText
+        ? ` (${firestoreErrText.slice(0, 90)})`
+        : '';
       return `تعذر تسجيل الدخول الآن${detail}. تأكد من السماح بالنوافذ المنبثقة أو افتح الموقع في متصفح Chrome العادي وحاول مجدداً.`;
     }
   };

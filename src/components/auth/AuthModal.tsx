@@ -215,7 +215,7 @@ export function AuthModal({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.22 }}
-              className="rounded-[14px] bg-academy-error-soft border border-academy-error/25 px-3.5 py-2.5 text-xs text-academy-error font-medium"
+              className="rounded-[14px] bg-academy-error-soft border border-academy-error/25 px-3.5 py-2.5 text-xs text-academy-error font-medium leading-relaxed select-text"
             >
               {errorText}
             </motion.div>

@@ -72,13 +72,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
           firebaseUser.emailVerified;
 
-        await createUserAccount({
+        const createPayload = {
           uid,
           email: firebaseUser.email || '',
           displayName: firebaseUser.displayName || 'Academy Learner',
-          role: isBootstrap ? 'super_admin' : 'student',
+          role: (isBootstrap ? 'super_admin' : 'student') as 'student' | 'super_admin',
           interfaceLanguage: langRef.current,
-        });
+        };
+
+        try {
+          await createUserAccount(createPayload);
+        } catch (err) {
+          if (!isTransientOffline(err)) throw err;
+          await new Promise<void>((resolve) => setTimeout(resolve, 1400));
+          await createUserAccount(createPayload);
+        }
 
         const created = await fetchExistingWithRetry();
         setAccount(created);

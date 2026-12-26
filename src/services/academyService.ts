@@ -294,13 +294,24 @@ export async function createUserAccount(params: {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
-  await runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    if (snap.exists()) {
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
       return;
     }
-    tx.set(ref, payload);
-  }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `users/${params.uid}`));
+    await setDoc(ref, payload);
+  } catch (err) {
+    // Handle concurrent creation race between tabs/onAuthStateChanged safely
+    try {
+      const checkAfter = await getDoc(ref);
+      if (checkAfter.exists()) {
+        return;
+      }
+    } catch {
+      // fall through to original error handler
+    }
+    handleFirestoreError(err, OperationType.CREATE, `users/${params.uid}`);
+  }
 }
 
 export async function updateUserOnboarding(
