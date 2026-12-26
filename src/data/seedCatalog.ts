@@ -25,14 +25,20 @@ import previewGreetingsImg from '@/src/assets/images/lesson_preview_greetings_17
 import previewReadingImg from '@/src/assets/images/lesson_preview_reading_1797883014674.jpg';
 import previewKidsImg from '@/src/assets/images/lesson_preview_kids_letters_1797883015449.jpg';
 import studyBannerImg from '@/src/assets/images/student_study_banner_1797883016451.jpg';
-import heroSanaaHeritageImg from '@/src/assets/images/hero_sanaa_heritage_1798309251778.jpg';
+import heroQuranLightImg from '@/src/assets/images/hero_global_quran_light_1798309885912.jpg';
+import heroMuslimLearnerImg from '@/src/assets/images/hero_muslim_learner_online_1798309886608.jpg';
+import heroGlobalBoyImg from '@/src/assets/images/hero_global_boy_arabic_1798309885939.jpg';
+import heroArabicPenImg from '@/src/assets/images/hero_arabic_pen_script_1798309886221.jpg';
 import arabicKidsLearningImg from '@/src/assets/images/arabic_kids_learning_1798309252215.jpg';
 import arabicCultureCalligraphyImg from '@/src/assets/images/arabic_culture_calligraphy_1798309254963.jpg';
 import arabicLiveTutoringImg from '@/src/assets/images/arabic_live_tutoring_1798309253279.jpg';
 
 export const ACADEMY_IMAGES = {
   hero: fennecHeroScene,
-  heroSanaa: heroSanaaHeritageImg,
+  heroQuran: heroQuranLightImg,
+  heroMuslimWoman: heroMuslimLearnerImg,
+  heroGlobalBoy: heroGlobalBoyImg,
+  heroCalligraphyHand: heroArabicPenImg,
   kids: fennecKidsLearning,
   kidsStudyPhoto: arabicKidsLearningImg,
   cultureCalligraphy: arabicCultureCalligraphyImg,

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
   MotionConfig,
@@ -127,6 +127,56 @@ export function PublicLandingPage({
   const [certCode, setCertCode] = useState('');
   const [certLoading, setCertLoading] = useState(false);
   const [certResult, setCertResult] = useState<PublicCertificate | null | 'not_found'>(null);
+  const [activeHeroSlide, setActiveHeroSlide] = useState(0);
+
+  const heroSlides = [
+    {
+      id: 'muslim_learner',
+      src: ACADEMY_IMAGES.heroMuslimWoman,
+      altAr: 'متعلمة مسلمة تبتسم وتحيّي معلمتها خلال حصة لغة عربية مباشرة عبر الإنترنت',
+      altEn: 'Diverse smiling Muslim learner waving during a live 1:1 online Arabic class',
+      captionAr: 'حصص فردية مباشرة للمسلمين حول العالم',
+      captionEn: 'Live 1:1 classes for global learners',
+      objectPosition: 'object-center',
+    },
+    {
+      id: 'quran_light',
+      src: ACADEMY_IMAGES.heroQuran,
+      altAr: 'مصحف مفتوح على حامل خشبي مع مسبحة في ضوء الصباح الهادئ',
+      altEn: 'Open Arabic Quran Mushaf on a wooden stand with prayer beads in warm morning light',
+      captionAr: 'تعلّم لغة القرآن الكريم بفهم وطلاقة',
+      captionEn: 'Connect deeply with the language of the Quran',
+      objectPosition: 'object-center',
+    },
+    {
+      id: 'global_boy',
+      src: ACADEMY_IMAGES.heroGlobalBoy,
+      altAr: 'طالب صغير من غير الناطقين بالعربية يبتسم أثناء تعلم العربية عبر الحاسوب',
+      altEn: 'Smiling young learner with headphones showing his Arabic notebook during an online lesson',
+      captionAr: 'دروس ممتعة وتفاعلية للأطفال والكبار',
+      captionEn: 'Engaging lessons for kids and adults',
+      objectPosition: 'object-top',
+    },
+    {
+      id: 'calligraphy_pen',
+      src: ACADEMY_IMAGES.heroCalligraphyHand,
+      altAr: 'يد تكتب الخط العربي بقلم قصب تقليدي على ورق دافئ مع ظلال أغصان الزيتون',
+      altEn: 'Hand writing graceful Arabic calligraphy with a bamboo reed pen in warm sunlight',
+      captionAr: 'إتقان القراءة والكتابة والخط العربي',
+      captionEn: 'Master reading, writing, and Arabic script',
+      objectPosition: 'object-center',
+    },
+  ];
+
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveHeroSlide((prev) => (prev + 1) % 4);
+    }, 5800);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const heroRef = useRef<HTMLElement | null>(null);
   const { scrollY } = useScroll();
@@ -134,8 +184,7 @@ export function PublicLandingPage({
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  const heroBgY = useTransform(heroScroll, [0, 1], [0, 72]);
-  const heroBgScale = useTransform(heroScroll, [0, 1], [1.02, 1.1]);
+  const heroBgY = useTransform(heroScroll, [0, 1], [0, 64]);
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
     const scrolled = latest > 56;
@@ -789,33 +838,49 @@ export function PublicLandingPage({
           </div>
         </Drawer>
 
-        {/* 1. Full-Bleed Heritage Sana'a Hero Section */}
+        {/* 1. Full-Bleed Cinematic Hero Reel (Arabic & Quran for Global Muslim Learners) */}
         <section
           id="top"
           ref={heroRef}
-          className="relative min-h-[78vh] max-h-[820px] flex items-center justify-center overflow-hidden bg-abc-green-dark"
+          className="relative min-h-[80vh] max-h-[820px] flex items-center justify-center overflow-hidden bg-abc-green-dark"
         >
-          {/* Panoramic Old Sana'a Background with Parallax */}
-          <motion.img
-            src={ACADEMY_IMAGES.heroSanaa}
-            alt={
-              isAr
-                ? 'منظر بانورامي لمدينة صنعاء القديمة عند الغروب بمعمارها التراثي الأصيل'
-                : 'Panoramic golden-hour view of Old Sana’a heritage mud-brick architecture'
-            }
-            style={{ y: heroBgY, scale: heroBgScale }}
-            className="absolute inset-0 w-full h-full object-cover object-center will-change-transform"
-            referrerPolicy="no-referrer"
-          />
+          {/* Smooth Auto-Advancing Ken Burns Crossfade Backdrop */}
+          <motion.div
+            style={{ y: heroBgY }}
+            className="absolute inset-0 will-change-transform"
+            aria-hidden="true"
+          >
+            {heroSlides.map((slide, idx) => {
+              const isActive = idx === activeHeroSlide;
+              return (
+                <motion.img
+                  key={slide.id}
+                  src={slide.src}
+                  alt={isAr ? slide.altAr : slide.altEn}
+                  initial={false}
+                  animate={{
+                    opacity: isActive ? 1 : 0,
+                    scale: isActive ? 1.07 : 1.0,
+                  }}
+                  transition={{
+                    opacity: { duration: 1.15, ease: 'easeInOut' },
+                    scale: { duration: 6.4, ease: 'linear' },
+                  }}
+                  className={`absolute inset-0 w-full h-full object-cover ${slide.objectPosition}`}
+                  referrerPolicy="no-referrer"
+                />
+              );
+            })}
+          </motion.div>
 
           {/* Measured Warm Charcoal-Forest Contrast Scrim */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-[#1a2819]/70 via-[#1f311c]/58 to-[#1c2b1a]/78"
+            className="absolute inset-0 bg-gradient-to-b from-[#162216]/72 via-[#1a2919]/58 to-[#142014]/82"
           />
 
           {/* Centered Confident Hero Copy */}
-          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20 text-center text-white space-y-6">
+          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-24 text-center text-white space-y-6">
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -823,8 +888,8 @@ export function PublicLandingPage({
               className="text-sm sm:text-base font-medium tracking-wide text-abc-gold-bright"
             >
               {isAr
-                ? 'أكاديمية ضَاد · العربية لجميع الأعمار'
-                : 'Dhad Academy · Arabic Classes for All Ages'}
+                ? 'أكاديمية ضَاد · تعلّم العربية ولغة القرآن لجميع الأعمار'
+                : 'Dhad Academy · Arabic & Quranic Foundations for All Ages'}
             </motion.p>
 
             <motion.h1
@@ -845,8 +910,8 @@ export function PublicLandingPage({
               className="text-base sm:text-xl text-white/90 leading-relaxed max-w-2xl mx-auto"
             >
               {isAr
-                ? 'تعلّم اللغة العربية لم يكن بهذه السهولة والمتعة من قبل — حصص فردية مباشرة مع معلمين ناطقين بالعربية.'
-                : 'Learning Arabic was never this easy and fun — live 1:1 classes tailored for children and adults.'}
+                ? 'بوابة دافئة ومبسّطة لغير الناطقين بالعربية والمسلمين حول العالم — حصص فردية مباشرة مع معلمين متقنين وشرح واضح.'
+                : 'A welcoming, structured path for Muslims and non-native learners worldwide — live 1:1 classes with caring native educators.'}
             </motion.p>
 
             <motion.div
@@ -880,7 +945,7 @@ export function PublicLandingPage({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.7, delay: 0.4 }}
-              className="pt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-sm text-white/85"
+              className="pt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-sm text-white/85"
             >
               <span>{isAr ? '12 حصة شهرية' : '12 monthly classes'}</span>
               <span aria-hidden="true">·</span>
@@ -888,6 +953,43 @@ export function PublicLandingPage({
               <span aria-hidden="true">·</span>
               <span>{isAr ? 'حصة تجريبية مجانية' : 'Free trial included'}</span>
             </motion.div>
+          </div>
+
+          {/* Quiet Scene Caption + Clickable Reel Switcher */}
+          <div className="absolute bottom-6 inset-x-0 z-10 flex flex-col items-center gap-2.5 px-4">
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={heroSlides[activeHeroSlide].id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.3 }}
+                className="text-xs font-medium text-white/80 tracking-wide text-center"
+              >
+                {isAr
+                  ? heroSlides[activeHeroSlide].captionAr
+                  : heroSlides[activeHeroSlide].captionEn}
+              </motion.span>
+            </AnimatePresence>
+
+            <div className="flex items-center gap-2" role="tablist" aria-label="Hero showcase scenes">
+              {heroSlides.map((slide, idx) => {
+                const isActive = idx === activeHeroSlide;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={isAr ? slide.captionAr : slide.captionEn}
+                    onClick={() => setActiveHeroSlide(idx)}
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      isActive ? 'w-9 bg-abc-gold' : 'w-4 bg-white/40 hover:bg-white/65'
+                    }`}
+                  />
+                );
+              })}
+            </div>
           </div>
 
           {/* Subtle Botanical Sage Base Accent Line */}
