@@ -36,6 +36,22 @@
   --color-academy-info: #3977B7;
   --color-academy-info-soft: #ECF3FA;
 
+  /* Reference Botanical Heritage Palette (Homepage & Hero) */
+  --color-abc-sage: #86C770;
+  --color-abc-sage-mid: #90C681;
+  --color-abc-sage-soft: #F1F7EE;
+  --color-abc-sage-mist: #F7FAF5;
+  --color-abc-sage-border: #D9E6D3;
+  --color-abc-green-deep: #3D6E35;
+  --color-abc-green-dark: #2C5026;
+  --color-abc-olive: #6F7523;
+  --color-abc-olive-soft: #F4F5E6;
+  --color-abc-footer: #55724D;
+  --color-abc-gold: #E6BE29;
+  --color-abc-gold-bright: #F2D33B;
+  --color-abc-charcoal: #2F352D;
+  --color-abc-muted: #586155;
+
   /* Typography */
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
   --font-arabic: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif;

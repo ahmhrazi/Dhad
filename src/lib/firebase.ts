@@ -26,7 +26,8 @@ setLogLevel('error');
 export const db = initializeFirestore(
   app,
   {
-    experimentalAutoDetectLongPolling: true,
+    experimentalForceLongPolling: true,
+    experimentalLongPollingOptions: { timeoutSeconds: 20 },
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   },
   firebaseConfig.firestoreDatabaseId

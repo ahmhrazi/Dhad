@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AnimatePresence,
   MotionConfig,
@@ -10,30 +10,30 @@ import {
 import {
   ArrowRight,
   ArrowUp,
-  Award,
+  BookOpen,
   Calendar,
+  Check,
   ChevronDown,
+  CreditCard,
   Globe2,
+  GraduationCap,
   LogOut,
   Mail,
   Menu,
-  Play,
-  Quote,
-  Search,
+  Palette,
   ShieldCheck,
-  Star,
+  Sparkles,
+  UserCheck,
+  Users,
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import {
-  ACADEMY_FAQS,
   ACADEMY_IMAGES,
-  getPreviewImageForLesson,
   SEED_COURSES,
   SEED_LESSONS,
   SEED_PLANS,
   SEED_PROGRAMS,
   SEED_PUBLIC_TEACHERS,
-  SEED_TESTIMONIALS,
 } from '@/src/data/seedCatalog';
 import { verifyPublicCertificate } from '@/src/services/academyService';
 import type {
@@ -52,18 +52,9 @@ import {
   LanguageToggle,
   Modal,
 } from '@/src/components/ui/AcademyUI';
-import { Alert, Drawer, Input, Select } from '@/src/components/ui/FormPrimitives';
-import { ProgramCard, TeacherCard } from '@/src/components/ui/CatalogCards';
-import {
-  DHAD_EASE,
-  EditorialReveal,
-  KineticMarquee,
-  ParallaxFrame,
-  ScrollProgressRail,
-} from '@/src/components/ui/MotionPrimitives';
+import { Alert, Drawer, Input } from '@/src/components/ui/FormPrimitives';
+import { DHAD_EASE, EditorialReveal } from '@/src/components/ui/MotionPrimitives';
 import { ProgramDetailsView } from '@/src/components/public/ProgramDetailsView';
-import { DhadMascot } from '@/src/components/ui/DhadMascot';
-import { ArabicLetterPlayground } from '@/src/components/public/ArabicLetterPlayground';
 import { PWAInstallButton } from '@/src/components/ui/PWAComponents';
 
 interface PublicLandingPageProps {
@@ -85,13 +76,30 @@ interface PublicLandingPageProps {
   onSelectPlan: (plan: Plan) => void;
 }
 
+interface CourseTierCard {
+  id: string;
+  code: string;
+  levelLabelAr: string;
+  levelLabelEn: string;
+  titleAr: string;
+  titleEn: string;
+  summaryAr: string;
+  summaryEn: string;
+  price: string;
+  featured?: boolean;
+  headerBgClass: string;
+  accentTextClass: string;
+  targetProgramSlug: string;
+  featuresAr: string[];
+  featuresEn: string[];
+}
+
 export function PublicLandingPage({
   programs,
   courses,
   lessons,
   teachers,
   plans,
-  testimonials = [],
   isAuthenticated,
   isAdmin = false,
   userEmail,
@@ -105,50 +113,36 @@ export function PublicLandingPage({
 }: PublicLandingPageProps) {
   const triggerSignUp = onSignUp ?? onSignIn;
   const { lang, t } = useI18n();
-  const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
-  const [ageFilter, setAgeFilter] = useState<'all' | 'kids' | 'adults'>('all');
-  const [levelFilter, setLevelFilter] = useState('all');
-  const [programSearch, setProgramSearch] = useState('');
-  const [activeJourneyIdx, setActiveJourneyIdx] = useState(0);
-  const [activeTestimonialIdx, setActiveTestimonialIdx] = useState(0);
-  const [showMobileDock, setShowMobileDock] = useState(false);
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  const isAr = lang === 'ar';
 
+  const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
+  const [previewLesson, setPreviewLesson] = useState<Lesson | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [policyModal, setPolicyModal] = useState<'privacy' | 'safety' | 'terms' | null>(null);
+
+  const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [certCode, setCertCode] = useState('');
   const [certLoading, setCertLoading] = useState(false);
   const [certResult, setCertResult] = useState<PublicCertificate | null | 'not_found'>(null);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [policyModal, setPolicyModal] = useState<'privacy' | 'safety' | 'terms' | null>(null);
-  const [previewLesson, setPreviewLesson] = useState<Lesson | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Hero scroll parallax & smart mobile CTA visibility
   const heroRef = useRef<HTMLElement | null>(null);
   const { scrollY } = useScroll();
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  const heroImageY = useTransform(heroScroll, [0, 1], [0, 64]);
-  const heroFloatY = useTransform(heroScroll, [0, 1], [0, -36]);
-  const heroScale = useTransform(heroScroll, [0, 1], [1, 1.07]);
+  const heroBgY = useTransform(heroScroll, [0, 1], [0, 72]);
+  const heroBgScale = useTransform(heroScroll, [0, 1], [1.02, 1.1]);
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
-    const docHeight = document.documentElement.scrollHeight;
-    const nearBottom = docHeight > 0 && latest + window.innerHeight > docHeight - 480;
-    const shouldShowDock = latest > 420 && !nearBottom;
-    if (shouldShowDock !== showMobileDock) {
-      setShowMobileDock(shouldShowDock);
-    }
-    const shouldShowTop = latest > 420;
-    if (shouldShowTop !== showScrollTop) {
-      setShowScrollTop(shouldShowTop);
-    }
+    const scrolled = latest > 56;
+    if (scrolled !== headerScrolled) setHeaderScrolled(scrolled);
+    const shouldShowTop = latest > 480;
+    if (shouldShowTop !== showScrollTop) setShowScrollTop(shouldShowTop);
   });
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
   const displayPrograms =
     programs.length > 0
@@ -168,231 +162,26 @@ export function PublicLandingPage({
       : SEED_PUBLIC_TEACHERS;
   const displayPlans =
     plans.length > 0 ? plans.filter((pl) => pl.status === 'active') : SEED_PLANS;
-  const publishedTestimonials = testimonials.filter((tst) => tst.status === 'published');
-  const displayTestimonials =
-    publishedTestimonials.length > 0
-      ? publishedTestimonials
-      : (SEED_TESTIMONIALS as Testimonial[]);
 
-  useEffect(() => {
-    if (activeTestimonialIdx >= displayTestimonials.length) {
-      setActiveTestimonialIdx(0);
-    }
-  }, [activeTestimonialIdx, displayTestimonials.length]);
+  // Prefer the monthly guided plan (~$59) so checkout maps to a real active plan
+  const featuredMonthlyPlan =
+    displayPlans.find((pl) => pl.billingType === 'monthly' && pl.priceUsd >= 45 && pl.priceUsd <= 75) ??
+    displayPlans.find((pl) => pl.billingType === 'monthly') ??
+    displayPlans[0] ??
+    SEED_PLANS[1];
 
-  const activeTestimonial =
-    displayTestimonials[activeTestimonialIdx] ?? displayTestimonials[0] ?? null;
-  const previewLessons = displayLessons.filter((l) => l.isFreePreview).slice(0, 3);
+  const handleOpenSyllabus = (slugHint: string) => {
+    const found =
+      displayPrograms.find((p) => p.slug === slugHint) ??
+      displayPrograms[0] ??
+      (SEED_PROGRAMS[0] as Program);
+    setSelectedProgram(found);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  const availableLevels = useMemo(() => {
-    const set = new Set<string>();
-    displayPrograms.forEach((p) => (p.levels || []).forEach((lvl) => set.add(lvl)));
-    return Array.from(set);
-  }, [displayPrograms]);
-
-  const filteredPrograms = useMemo(() => {
-    const q = programSearch.trim().toLowerCase();
-    return displayPrograms.filter((p) => {
-      if (ageFilter !== 'all' && p.targetAgeGroup !== 'all' && p.targetAgeGroup !== ageFilter) {
-        return false;
-      }
-      if (levelFilter !== 'all' && !(p.levels || []).includes(levelFilter)) {
-        return false;
-      }
-      if (q) {
-        const hay = `${p.titleEn} ${p.titleAr} ${p.descriptionEn || ''} ${p.descriptionAr || ''}`.toLowerCase();
-        return hay.includes(q);
-      }
-      return true;
-    });
-  }, [displayPrograms, ageFilter, levelFilter, programSearch]);
-
-  const navLinks = [
-    { href: '#programs', label: t.navPrograms },
-    { href: '#methodology', label: t.navMethodology },
-    { href: '#teachers', label: t.navTeachers },
-    { href: '#pricing', label: t.navPricing },
-    { href: '#verify', label: t.navVerify },
-  ];
-
-  const marqueeItems =
-    lang === 'ar'
-      ? [
-          { primary: 'الفَصَاحَة', secondary: 'ELOQUENCE' },
-          { primary: 'القِرَاءَةُ', secondary: 'READING' },
-          { primary: 'الكِتَابَةُ', secondary: 'SCRIPT' },
-          { primary: 'الِاسْتِمَاعُ', secondary: 'LISTENING' },
-          { primary: 'الحِوَارُ', secondary: 'DIALOGUE' },
-          { primary: 'الإِتْقَانُ', secondary: 'MASTERY' },
-        ]
-      : [
-          { primary: 'الفَصَاحَة', secondary: 'ELOQUENCE' },
-          { primary: 'القِرَاءَةُ', secondary: 'READING' },
-          { primary: 'الكِتَابَةُ', secondary: 'SCRIPT' },
-          { primary: 'الِاسْتِمَاعُ', secondary: 'LISTENING' },
-          { primary: 'الحِوَارُ', secondary: 'DIALOGUE' },
-          { primary: 'الإِتْقَانُ', secondary: 'MASTERY' },
-        ];
-
-  const journeySteps =
-    lang === 'ar'
-      ? [
-          {
-            num: '01',
-            title: 'تحديد المستوى والهدف',
-            desc: 'أجرِ اختباراً تشخيصياً هادئاً لتحديد نقطة بدايتك الدقيقة وفق مستويات الإطار الأوروبي CEFR.',
-            caption: 'البداية الذكية · تقييم شامل في دقائق',
-            image: ACADEMY_IMAGES.heritageArch,
-          },
-          {
-            num: '02',
-            title: 'اختيار المسار المناسب',
-            desc: 'التحق بمسار الأطفال أو البالغين الموثّق بإصدار منهج واضح وخريطة دروس لا تتبدل فجأة.',
-            caption: 'منهجية متدرجة · الأطفال والبالغون',
-            image: ACADEMY_IMAGES.kids,
-          },
-          {
-            num: '03',
-            title: 'التعلم الذاتي المريح',
-            desc: 'ادرس نصوصاً عربية مشكولة مع شرح إنجليزي سلس ونطق صوتي واضح وبطاقات مفردات منظمة.',
-            caption: 'قراءة مشكولة · نطق عربي أصيل',
-            image: ACADEMY_IMAGES.atelier,
-          },
-          {
-            num: '04',
-            title: 'التدريب والتصحيح البشري',
-            desc: 'طبّق الفهم عبر أنشطة تفاعلية وواجبات يراجعها المعلم شخصياً بتوجيه دقيق ومشجع.',
-            caption: 'تفاعل مستمر · تغذية راجعة من المعلم',
-            image: ACADEMY_IMAGES.previewReading,
-          },
-          {
-            num: '05',
-            title: 'الحصص المباشرة الحيّة',
-            desc: 'التقِ بمعلمك المعيّن من الأكاديمية في حصص فردية أو جماعية صغيرة بتوقيتك المحلي.',
-            caption: 'صفوف مباشرة · جدولة ذكية حسب منطقتك',
-            image: ACADEMY_IMAGES.classroom,
-          },
-          {
-            num: '06',
-            title: 'متابعة النمو والشهادة الرسمية',
-            desc: 'راقب تطور المهارات الأربع واحصل على شهادة معتمدة تمتلك رمزاً رسمياً للتحقق العام.',
-            caption: 'إنجاز موثّق · شهادة قابلة للتحقق',
-            image: ACADEMY_IMAGES.adults,
-          },
-        ]
-      : [
-          {
-            num: '01',
-            title: 'Place & Set Goals',
-            desc: 'Complete a calm diagnostic assessment to uncover your exact CEFR starting point in minutes.',
-            caption: 'Diagnostic Placement · Accurate starting tier',
-            image: ACADEMY_IMAGES.heritageArch,
-          },
-          {
-            num: '02',
-            title: 'Choose Your Program',
-            desc: 'Join the Kids or Adults Modern Standard Arabic track anchored to a transparent, version-locked syllabus.',
-            caption: 'Structured Tracks · Kids & Adults',
-            image: ACADEMY_IMAGES.kids,
-          },
-          {
-            num: '03',
-            title: 'Self-Paced Study',
-            desc: 'Read vowelized Arabic passages with crisp English explanations, native audio, and curated flashcards.',
-            caption: 'Vowelized Reading · Native cadence',
-            image: ACADEMY_IMAGES.atelier,
-          },
-          {
-            num: '04',
-            title: 'Practice & Feedback',
-            desc: 'Build lasting recall through interactive drills and assignments reviewed personally by your teacher.',
-            caption: 'Active Practice · Educator feedback',
-            image: ACADEMY_IMAGES.previewReading,
-          },
-          {
-            num: '05',
-            title: 'Live Studio Sessions',
-            desc: 'Meet your academy-assigned educator 1-to-1 or in small groups automatically adjusted to your timezone.',
-            caption: 'Live Classrooms · Timezone-safe booking',
-            image: ACADEMY_IMAGES.classroom,
-          },
-          {
-            num: '06',
-            title: 'Track & Certify',
-            desc: 'Follow growth across reading, listening, speaking, and writing—culminating in a verifiable certificate.',
-            caption: 'Verified Mastery · Official public registry',
-            image: ACADEMY_IMAGES.adults,
-          },
-        ];
-
-  const academyPillars =
-    lang === 'ar'
-      ? [
-          {
-            num: '٠١',
-            title: 'منهج فصحى بإصدار موثق',
-            desc: 'لا تتغير خطة الطالب بشكل مفاجئ؛ كل دورة مرتبطة بإصدار منهج واضح ومستويات CEFR.',
-          },
-          {
-            num: '٠٢',
-            title: 'معلمون تُعيّنهم الأكاديمية',
-            desc: 'نطابق الطالب مع معلم متخصص في فئته العمرية ومستواه بدلاً من تركه يبحث في سوق مفتوح.',
-          },
-          {
-            num: '٠٣',
-            title: 'فصل كامل بين الطفل والدفع',
-            desc: 'حسابات الأطفال مرتبطة بولي الأمر مع إخفاء الفواتير تماماً عن واجهة الطفل.',
-          },
-          {
-            num: '٠٤',
-            title: 'شهادات موثقة قابلة للتحقق',
-            desc: 'كل شهادة صادرة تمتلك رمزاً رسمياً يمكن لأي جهة التحقق منه عبر السجل العام.',
-          },
-        ]
-      : [
-          {
-            num: '01',
-            title: 'Version-locked MSA syllabus',
-            desc: 'Courses stay anchored to explicit curriculum versions and CEFR levels so progress remains reliable.',
-          },
-          {
-            num: '02',
-            title: 'Academy-assigned educators',
-            desc: 'Learners are matched with vetted specialists by age, level, and timezone—never an uncurated marketplace.',
-          },
-          {
-            num: '03',
-            title: 'Dedicated child-safety isolation',
-            desc: 'Child profiles require linked parental consent and hide all checkout and billing controls from the learner.',
-          },
-          {
-            num: '04',
-            title: 'Publicly verifiable certificates',
-            desc: 'Every issued completion certificate carries an official code searchable directly on the academy registry.',
-          },
-        ];
-
-  const trackTabs: { id: 'all' | 'kids' | 'adults'; label: string; count: number }[] = [
-    {
-      id: 'all',
-      label: lang === 'ar' ? 'جميع المسارات' : 'All Tracks',
-      count: displayPrograms.length,
-    },
-    {
-      id: 'kids',
-      label: lang === 'ar' ? 'الأطفال' : 'Kids',
-      count: displayPrograms.filter(
-        (p) => p.targetAgeGroup === 'kids' || p.targetAgeGroup === 'all'
-      ).length,
-    },
-    {
-      id: 'adults',
-      label: lang === 'ar' ? 'البالغون' : 'Adults',
-      count: displayPrograms.filter(
-        (p) => p.targetAgeGroup === 'adults' || p.targetAgeGroup === 'all'
-      ).length,
-    },
-  ];
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -409,11 +198,239 @@ export function PublicLandingPage({
     }
   };
 
+  const navLinks = [
+    { href: '#top', label: isAr ? 'الرئيسية' : 'Home' },
+    { href: '#classes', label: isAr ? 'المستويات' : 'Classes' },
+    { href: '#benefits', label: isAr ? 'المزايا' : 'Benefits' },
+    { href: '#pricing', label: isAr ? 'الباقة' : 'Pricing' },
+    { href: '#faq', label: isAr ? 'الأسئلة' : 'FAQ' },
+  ];
+
+  const valuePillars = [
+    {
+      icon: UserCheck,
+      title: isAr ? 'تعلّم مخصّص لك' : 'Personalized Learning',
+      desc: isAr
+        ? 'نُصمّم الدروس والجدول وفق مستوى الطالب وعمره وأهدافه الخاصة مع متابعة مستمرة.'
+        : 'Lessons and pace adapt to each learner’s age, goals, and personal weekly schedule.',
+    },
+    {
+      icon: Palette,
+      title: isAr ? 'اللغة والثقافة العربية' : 'Arabic Language & Culture',
+      desc: isAr
+        ? 'نجمع بين إتقان الفصحى والخط العربي والقصص والتراث لتبقى تجربة التعلّم ممتعة وحيّة.'
+        : 'We unite Modern Standard Arabic with calligraphy, stories, history, and living culture.',
+    },
+    {
+      icon: GraduationCap,
+      title: isAr ? 'الأدوات الصحيحة للتقدّم' : 'The Right Tools for Progress',
+      desc: isAr
+        ? 'منصة تعليمية منظّمة بنطق عربي واضح واختبار تحديد مستوى وتقارير تقدّم لأولياء الأمور.'
+        : 'Clear audio pronunciation, structured level placement, and transparent progress tracking.',
+    },
+  ];
+
+  const planFeatures = isAr
+    ? [
+        '12 حصة شهرية (3 حصص أسبوعياً × 45 دقيقة)',
+        'حصص فردية مباشرة 1:1 مع معلم ناطق بالعربية',
+        'أنشطة ثقافية متنوعة: الخط، القصص، التاريخ والفنون',
+        'تلاوة القرآن الكريم وحفظه (اختياري حسب رغبة الطالب)',
+        'قراءة وكتابة مشكولة مع نطق صوتي واضح',
+        'مناسب من المبتدئ التام حتى المستوى المتقدم',
+      ]
+    : [
+        '12 monthly classes (3× per week · 45 minutes)',
+        'Live 1:1 sessions with native Arabic educators',
+        'Themed cultural activities: calligraphy, stories & history',
+        'Optional Quranic recitation & memorization support',
+        'Vowelized reading, writing, and crisp native audio',
+        'Tailored tracks from complete beginner to advanced',
+      ];
+
+  const courseTiers: CourseTierCard[] = [
+    {
+      id: 'arabic_100',
+      code: 'ARABIC 100',
+      levelLabelAr: 'الأساسي',
+      levelLabelEn: 'BASIC',
+      titleAr: 'التأسيس والقراءة الأولى',
+      titleEn: 'Foundations & Script',
+      summaryAr:
+        'مثالي للمبتدئين والأطفال لبناء ثقة سريعة في الحروف والحركات والقراءة والتحيات اليومية.',
+      summaryEn:
+        'Ideal for beginners and children building confidence in script, vowels, reading, and everyday phrases.',
+      price: '$59.99',
+      headerBgClass: 'bg-abc-green-deep',
+      accentTextClass: 'text-abc-green-deep',
+      targetProgramSlug: 'msa-foundations-kids',
+      featuresAr: [
+        'تعلّم الحروف العربية والخط العربي الأساسي',
+        'القراءة السليمة بالتشكيل والحركات القصيرة',
+        'ضبط النطق الصحيح للمخارج والحروف',
+        'حصص فردية 1:1 مع معلم متخصص',
+        'خيار تلاوة القرآن الكريم للمبتدئين',
+      ],
+      featuresEn: [
+        'Arabic script fundamentals & introductory calligraphy',
+        'Guided reading with clear short vowels (Harakat)',
+        'Accurate pronunciation of core Arabic sounds',
+        '1:1 live classes with a dedicated native teacher',
+        'Optional beginner Quranic recitation practice',
+      ],
+    },
+    {
+      id: 'arabic_200',
+      code: 'ARABIC 200',
+      levelLabelAr: 'المتوسط',
+      levelLabelEn: 'INTERMEDIATE',
+      titleAr: 'المحادثة والطلاقة العملية',
+      titleEn: 'Conversation & Fluency',
+      summaryAr:
+        'للطلاب الذين يتقنون الأساسيات ويرغبون في التحدّث بطلاقة وقراءة النصوص والقصص بثقة.',
+      summaryEn:
+        'Designed for learners ready to hold fluent conversations, expand vocabulary, and read longer texts.',
+      price: '$59.99',
+      featured: true,
+      headerBgClass: 'bg-abc-olive',
+      accentTextClass: 'text-abc-olive',
+      targetProgramSlug: 'msa-mastery-adults',
+      featuresAr: [
+        'نطق سلس وتطوير الثقة في المحادثة اليومية',
+        'حوارات تفاعلية وتمارين استماع واقعية',
+        'قراءة مكثّفة للقصص والمقالات المبسّطة',
+        'حصص فردية 1:1 مع تصحيح فوري ومباشر',
+        'تعزيز القواعد العملية وبناء الجمل المتماسكة',
+      ],
+      featuresEn: [
+        'Fluent pronunciation and confident speaking rhythm',
+        'Interactive conversation and active listening drills',
+        'Intensive reading across stories and modern articles',
+        '1:1 live coaching with immediate educator feedback',
+        'Practical grammar for cohesive sentence building',
+      ],
+    },
+    {
+      id: 'arabic_300',
+      code: 'ARABIC 300',
+      levelLabelAr: 'المتقدم',
+      levelLabelEn: 'ADVANCED',
+      titleAr: 'الكتابة الرسمية والإلقاء',
+      titleEn: 'Writing & Public Speaking',
+      summaryAr:
+        'مسار متعمّق لإتقان التعبير الأكاديمي والإعلامي والكتابة المتقنة والتحدّث بثقة أمام الجمهور.',
+      summaryEn:
+        'For dedicated learners mastering technical prose, media Arabic, formal rhetoric, and public speaking.',
+      price: '$59.99',
+      headerBgClass: 'bg-abc-green-dark',
+      accentTextClass: 'text-abc-green-dark',
+      targetProgramSlug: 'msa-mastery-adults',
+      featuresAr: [
+        'مهارات الكتابة المتقدمة والتعبير الرسمي والأكاديمي',
+        'تحليل المقالات والنصوص الأدبية والإخبارية',
+        'التدريب على الإلقاء والخطابة والثقة في الحوار',
+        'حصص فردية 1:1 مع معلم خبير في الفصحى',
+        'شهادة إتمام موثقة قابلة للتحقق العام',
+      ],
+      featuresEn: [
+        'Advanced formal, technical, and academic writing',
+        'Critical reading of news, essays, and literature',
+        'Guided public speaking and articulate presentation',
+        '1:1 live mentorship with senior MSA educators',
+        'Official publicly verifiable completion certificate',
+      ],
+    },
+  ];
+
+  const keyBenefits = [
+    {
+      icon: Calendar,
+      title: isAr ? 'جدول مرن يناسبك' : 'Classes Tailored to Your Schedule',
+      desc: isAr
+        ? 'اختر الأوقات التي تناسبك أو تناسب عائلتك مع توافق تلقائي مع منطقتك الزمنية.'
+        : 'Pick lesson slots that fit your family routine with automatic timezone matching.',
+    },
+    {
+      icon: CreditCard,
+      title: isAr ? 'خيارات دفع مرنة وآمنة' : 'All Types of Payments',
+      desc: isAr
+        ? 'إدارة اشتراك واضحة وآمنة مع عزل كامل لصفحات الدفع عن حسابات الأطفال.'
+        : 'Clear billing options with payment controls strictly hidden from child accounts.',
+    },
+    {
+      icon: BookOpen,
+      title: isAr ? 'أنشطة تعلّم فريدة' : 'Unique Learning Activities',
+      desc: isAr
+        ? 'محتوى ثري يمزج القراءة المشكولة والقصص والخط العربي والمحادثة الحيّة.'
+        : 'Engaging lessons blending stories, calligraphy, culture, and live conversation.',
+    },
+    {
+      icon: Users,
+      title: isAr ? 'حصص فردية مع ناطقين بالعربية' : '1:1 Classes with Native Speakers',
+      desc: isAr
+        ? 'تعلّم مباشرة مع معلمين مؤهلين يجمعون بين إتقان الفصحى والقدرة على الشرح المبسط.'
+        : 'Study directly with vetted native educators skilled at explaining Arabic clearly.',
+    },
+  ];
+
+  const enrollmentSteps = [
+    {
+      num: '01',
+      title: isAr ? 'سجّل حسابك' : 'Register',
+      desc: isAr
+        ? 'أنشئ حسابك المجاني في دقائق، وأضف ملف طفلك إذا كنت ولي أمر.'
+        : 'Create your free account in minutes and link a child profile if enrolling a student.',
+    },
+    {
+      num: '02',
+      title: isAr ? 'حدّد مستواك وموعدك' : 'Meet & Place Your Level',
+      desc: isAr
+        ? 'أجرِ اختبار تحديد المستوى السريع واختر الموعد الأنسب للتعارف مع الأكاديمية.'
+        : 'Complete a short placement check and choose a convenient time for your virtual meet.',
+    },
+    {
+      num: '03',
+      title: isAr ? 'ابدأ حصتك المجانية' : 'Start Your Free Trial',
+      desc: isAr
+        ? 'التقِ بمعلمك المخصص واستمتع بأولى حصصك الفردية قبل أي التزام مالي.'
+        : 'Meet your assigned teacher and enjoy your first live 1:1 lesson completely free.',
+    },
+  ];
+
+  const faqs = [
+    {
+      q: isAr ? 'كيف أحجز الحصة التجريبية المجانية؟' : 'How do I register for a free trial class?',
+      a: isAr
+        ? 'اضغط على زر «ابدأ تجربتك المجانية»، أكمل اختبار تحديد المستوى القصير أو أنشئ حسابك، وسنطابقك مباشرة مع معلم مناسب لتحديد موعد حصتك الأولى مجاناً.'
+        : 'Click “Start Free Trial”, complete the quick placement check or create an account, and we will match you with an educator to schedule your complimentary first session.',
+    },
+    {
+      q: isAr
+        ? 'هل يمكن تخصيص الدروس حسب اهتمامات الطالب؟'
+        : 'Can classes be personalized to specific interests?',
+      a: isAr
+        ? 'نعم بكل تأكيد. يكيّف معلمونا الأنشطة والأمثلة لتشمل الخط العربي، الشعر، التاريخ، الثقافة اليومية، أو تلاوة القرآن الكريم وحفظه حسب هدف الطالب أو ولي الأمر.'
+        : 'Yes. Educators tailor activities around each student’s interests—including calligraphy, poetry, history, culture, cooking vocabulary, or Quranic recitation.',
+    },
+    {
+      q: isAr ? 'كم مدة الحصة وعدد الحصص شهرياً؟' : 'How long are the classes and how often do we meet?',
+      a: isAr
+        ? 'تشمل الباقة الشهرية 12 حصة فردية (3 حصص أسبوعياً × 45 دقيقة لكل حصة) بجدول مرن يتناسب مع توقيتك المحلي.'
+        : 'The monthly plan includes 12 live 1:1 classes (3 lessons per week, 45 minutes each) scheduled flexibly in your local timezone.',
+    },
+    {
+      q: isAr ? 'كيف تضمن الأكاديمية سلامة الأطفال؟' : 'How are children kept safe on the platform?',
+      a: isAr
+        ? 'ترتبط ملفات الأطفال بحساب ولي الأمر بموافقة صريحة، وتُخفى كافة خيارات الدفع والفواتير عن واجهة الطفل، وتصل تقارير الحصص مباشرة إلى ولي الأمر.'
+        : 'Child profiles require linked parental consent, hide all billing and payment screens from the learner interface, and share teacher reports directly with parents.',
+    },
+  ];
+
   const previewModal = (
     <Modal
       open={previewLesson !== null}
       onClose={() => setPreviewLesson(null)}
-      title={previewLesson ? (lang === 'ar' ? previewLesson.titleAr : previewLesson.titleEn) : ''}
+      title={previewLesson ? (isAr ? previewLesson.titleAr : previewLesson.titleEn) : ''}
       subtitle={
         previewLesson
           ? `CEFR ${previewLesson.levelCode} · ${previewLesson.estimatedMinutes ?? 15} min · ${t.freePreview}`
@@ -423,32 +440,32 @@ export function PublicLandingPage({
     >
       {previewLesson && (
         <div className="space-y-5">
-          <div className="bg-academy-canvas border border-academy-border rounded-[18px] p-5 sm:p-6 space-y-4">
-            <p className="font-arabic-display text-2xl sm:text-[28px] leading-[1.9] text-academy-navy">
+          <div className="bg-abc-sage-mist border border-abc-sage-border rounded-2xl p-5 sm:p-6 space-y-4">
+            <p className="font-arabic-display text-2xl sm:text-[28px] leading-[1.9] text-abc-charcoal">
               {previewLesson.arabicPassage}
             </p>
             {previewLesson.transliteration && (
-              <p className="text-xs sm:text-sm text-academy-subtle italic">
+              <p className="text-xs sm:text-sm text-abc-muted italic">
                 {previewLesson.transliteration}
               </p>
             )}
             {previewLesson.arabicPassage && (
               <ArabicAudioButton
                 text={previewLesson.arabicPassage}
-                label={lang === 'ar' ? 'استماع للنص' : 'Listen to Arabic'}
+                label={isAr ? 'استماع للنص' : 'Listen to Arabic'}
               />
             )}
           </div>
-          <p className="text-sm text-academy-muted leading-relaxed">
+          <p className="text-sm text-abc-muted leading-relaxed">
             {previewLesson.englishExplanation}
           </p>
-          <div className="pt-3 border-t border-academy-border flex flex-wrap justify-end gap-2">
+          <div className="pt-3 border-t border-abc-sage-border flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setPreviewLesson(null)}>
               {t.close}
             </Button>
             <Button
-              variant="secondary"
               size="sm"
+              className="bg-abc-green-deep hover:bg-abc-green-dark text-white"
               onClick={() => {
                 setPreviewLesson(null);
                 if (isAuthenticated) onOpenPortal();
@@ -463,7 +480,65 @@ export function PublicLandingPage({
     </Modal>
   );
 
-  // Standalone Program Details View
+  const verifyModal = (
+    <Modal
+      open={verifyModalOpen}
+      onClose={() => {
+        setVerifyModalOpen(false);
+        setCertResult(null);
+      }}
+      title={t.verifyTitle}
+      subtitle={
+        isAr
+          ? 'أدخل رمز الشهادة الرسمي للتحقق من صحتها في سجل الأكاديمية.'
+          : 'Enter an official certificate code to verify its record on the academy registry.'
+      }
+      maxWidth="max-w-lg"
+    >
+      <form onSubmit={handleVerify} className="space-y-4">
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <Input
+            value={certCode}
+            onChange={(e) => setCertCode(e.target.value)}
+            placeholder={isAr ? 'مثال: GAA-2026-A1-001' : 'e.g. GAA-2026-A1-001'}
+            aria-label={t.verifyTitle}
+            className="flex-1"
+            dir="ltr"
+          />
+          <Button
+            type="submit"
+            disabled={certLoading || !certCode.trim()}
+            className="bg-abc-green-deep hover:bg-abc-green-dark text-white px-5"
+          >
+            {certLoading ? (isAr ? 'جارٍ التحقق…' : 'Checking…') : isAr ? 'تحقّق' : 'Verify'}
+          </Button>
+        </div>
+        {certResult === 'not_found' && (
+          <Alert tone="warning">
+            {isAr
+              ? 'لم يتم العثور على شهادة مطابقة لهذا الرمز.'
+              : 'No certificate matched that verification code.'}
+          </Alert>
+        )}
+        {certResult && certResult !== 'not_found' && (
+          <Alert tone="success">
+            <div className="space-y-1">
+              <div className="font-semibold">
+                {certResult.studentFirstName} —{' '}
+                {isAr ? certResult.programTitleAr : certResult.programTitleEn}
+              </div>
+              <div className="text-xs font-mono tabular-nums">
+                {certResult.verificationCode} · CEFR {certResult.levelCode} ·{' '}
+                {certResult.issuedAtIso.slice(0, 10)}
+              </div>
+            </div>
+          </Alert>
+        )}
+      </form>
+    </Modal>
+  );
+
+  // Preserve standalone syllabus / program details view
   if (selectedProgram) {
     return (
       <>
@@ -492,147 +567,187 @@ export function PublicLandingPage({
     );
   }
 
-  const activeJourney = journeySteps[activeJourneyIdx] ?? journeySteps[0];
-
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-academy-canvas text-academy-ink overflow-x-clip">
-        {/* Clean 3-Zone Single-Row Header with Scroll Progress Rail */}
-        <header className="sticky top-0 z-40 bg-academy-canvas/90 backdrop-blur-md border-b border-academy-border/80">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="min-h-screen bg-white text-abc-charcoal overflow-x-clip">
+        {/* Clean 3-Zone Top Bar (Translucent over Sana'a Hero -> Crisp White on Scroll) */}
+        <header
+          className={`fixed top-0 inset-x-0 z-40 transition-all duration-250 ${
+            headerScrolled
+              ? 'bg-white/95 backdrop-blur-md border-b border-abc-sage-border shadow-[0_2px_16px_rgba(44,80,38,0.06)] text-abc-charcoal'
+              : 'bg-gradient-to-b from-black/55 to-transparent text-white'
+          }`}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-6">
+            {/* Zone 1: Brand Wordmark */}
             <a
               href="#top"
               className="flex items-center gap-2.5 shrink-0 whitespace-nowrap focus-visible:rounded-lg"
             >
-              <AcademyLogoMark size={32} />
-              <span className="font-display-editorial font-bold text-xl text-academy-navy leading-none">
+              <AcademyLogoMark size={34} />
+              <span
+                className={`font-display-editorial font-bold text-xl leading-none transition-colors ${
+                  headerScrolled ? 'text-abc-green-dark' : 'text-white'
+                }`}
+              >
                 {t.brandName}
               </span>
             </a>
 
+            {/* Zone 2: Clean Single-Line Nav Links */}
             <nav
               aria-label="Primary navigation"
-              className="hidden lg:flex items-center gap-8 text-sm font-medium text-academy-subtle"
+              className="hidden lg:flex items-center gap-8 text-sm font-medium"
             >
               {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
-                  className="gaa-nav-link hover:text-academy-navy transition-colors whitespace-nowrap shrink-0"
+                  className={`whitespace-nowrap shrink-0 transition-colors border-b-2 border-transparent py-1 ${
+                    headerScrolled
+                      ? 'text-abc-charcoal/85 hover:text-abc-green-deep hover:border-abc-sage'
+                      : 'text-white/90 hover:text-white hover:border-abc-gold'
+                  }`}
                 >
                   {link.label}
                 </a>
               ))}
             </nav>
 
+            {/* Zone 3: Language Switch + Primary Action */}
             <div className="flex items-center gap-2.5 shrink-0">
-              <PWAInstallButton variant="header" className="hidden md:inline-flex" />
-              <LanguageToggle className="hidden sm:inline-flex" />
+              <LanguageToggle
+                className={
+                  headerScrolled
+                    ? 'hidden sm:inline-flex'
+                    : 'hidden sm:inline-flex !bg-white/15 !border-white/30 !text-white hover:!bg-white/25'
+                }
+              />
+
               {isAuthenticated ? (
                 <div className="flex items-center gap-2">
-                  {isAdmin && onOpenAdmin ? (
-                    <Button size="sm" variant="secondary" onClick={onOpenAdmin} className="px-4 rounded-full">
-                      <ShieldCheck className="w-4 h-4 shrink-0" />
-                      <span>{lang === 'ar' ? 'لوحة التحكم' : 'Admin Console'}</span>
-                    </Button>
-                  ) : (
-                    <Button size="sm" variant="secondary" onClick={onOpenPortal} className="px-4 rounded-full">
-                      {t.openPortal}
-                    </Button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={isAdmin && onOpenAdmin ? onOpenAdmin : onOpenPortal}
+                    className={`hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      headerScrolled
+                        ? 'bg-abc-green-deep text-white hover:bg-abc-green-dark'
+                        : 'bg-abc-gold text-abc-charcoal hover:bg-abc-gold-bright'
+                    }`}
+                  >
+                    {isAdmin && onOpenAdmin && <ShieldCheck className="w-4 h-4 shrink-0" />}
+                    <span>
+                      {isAdmin && onOpenAdmin
+                        ? isAr
+                          ? 'لوحة التحكم'
+                          : 'Admin'
+                        : t.openPortal}
+                    </span>
+                  </button>
                   {onSignOut && (
                     <button
                       type="button"
                       onClick={onSignOut}
                       aria-label={t.signOut}
                       title={userEmail ? `${t.signOut} (${userEmail})` : t.signOut}
-                      className="hidden sm:inline-flex p-2 rounded-full text-academy-muted hover:text-academy-error hover:bg-academy-surface-muted transition-colors cursor-pointer"
+                      className={`hidden sm:inline-flex p-2 rounded-lg transition-colors cursor-pointer ${
+                        headerScrolled
+                          ? 'text-abc-muted hover:text-academy-error hover:bg-abc-sage-soft'
+                          : 'text-white/85 hover:text-white hover:bg-white/15'
+                      }`}
                     >
                       <LogOut className="w-4 h-4" />
                     </button>
                   )}
                 </div>
               ) : (
-                <Button
-                  size="sm"
-                  onClick={triggerSignUp}
-                  className="rounded-full bg-academy-navy hover:bg-academy-emerald text-white px-5 transition-colors"
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className={`hidden sm:inline-flex items-center justify-center px-5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    headerScrolled
+                      ? 'bg-abc-green-deep text-white hover:bg-abc-green-dark'
+                      : 'bg-abc-gold text-abc-charcoal hover:bg-abc-gold-bright'
+                  }`}
                 >
-                  <span>{lang === 'ar' ? 'ابدأ الآن' : 'Get Started'}</span>
-                </Button>
+                  {isAr ? 'تسجيل الدخول' : 'Log In'}
+                </button>
               )}
 
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-full border border-academy-border text-academy-navy hover:bg-academy-surface-muted transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
                 aria-label="Open navigation menu"
+                className={`lg:hidden p-2 rounded-lg border transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center ${
+                  headerScrolled
+                    ? 'border-abc-sage-border text-abc-charcoal hover:bg-abc-sage-soft'
+                    : 'border-white/35 text-white hover:bg-white/15'
+                }`}
               >
                 <Menu className="w-5 h-5" />
               </button>
             </div>
           </div>
-          <ScrollProgressRail />
         </header>
 
-        {/* Mobile Navigation Drawer */}
+        {/* Mobile Drawer */}
         <Drawer
           open={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
           title={t.brandName}
         >
           <div className="flex flex-col h-full justify-between gap-6">
-            <nav className="flex flex-col divide-y divide-academy-border">
+            <nav className="flex flex-col divide-y divide-abc-sage-border">
               {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="py-3.5 text-sm font-medium text-academy-navy hover:text-academy-emerald transition-colors"
+                  className="py-3.5 text-sm font-medium text-abc-charcoal hover:text-abc-green-deep transition-colors"
                 >
                   {link.label}
                 </a>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setVerifyModalOpen(true);
+                }}
+                className="py-3.5 text-start text-sm font-medium text-abc-charcoal hover:text-abc-green-deep transition-colors cursor-pointer"
+              >
+                {t.navVerify}
+              </button>
             </nav>
-            <div className="space-y-3 pt-4 border-t border-academy-border">
+
+            <div className="space-y-3 pt-4 border-t border-abc-sage-border">
               <PWAInstallButton variant="drawer" />
               <LanguageToggle className="w-full justify-center" />
               <Button
-                variant="outline"
-                className="w-full"
+                className="w-full bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onStartPlacement();
                 }}
               >
-                {t.startPlacement}
+                {isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}
               </Button>
               {isAuthenticated ? (
-                <div className="space-y-2.5">
-                  {isAdmin && onOpenAdmin ? (
-                    <Button
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        onOpenAdmin();
-                      }}
-                    >
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>{lang === 'ar' ? 'لوحة التحكم' : 'Admin Console'}</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        onOpenPortal();
-                      }}
-                    >
-                      {t.openPortal}
-                    </Button>
-                  )}
+                <div className="space-y-2">
+                  <Button
+                    className="w-full bg-abc-green-deep hover:bg-abc-green-dark text-white"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      if (isAdmin && onOpenAdmin) onOpenAdmin();
+                      else onOpenPortal();
+                    }}
+                  >
+                    {isAdmin && onOpenAdmin
+                      ? isAr
+                        ? 'لوحة التحكم'
+                        : 'Admin Console'
+                      : t.openPortal}
+                  </Button>
                   {onSignOut && (
                     <Button
                       variant="outline"
@@ -648,16 +763,15 @@ export function PublicLandingPage({
                   )}
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   <Button
-                    variant="secondary"
-                    className="w-full"
+                    className="w-full bg-abc-green-deep hover:bg-abc-green-dark text-white"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       triggerSignUp();
                     }}
                   >
-                    {lang === 'ar' ? 'إنشاء حساب مجاني' : 'Create Free Account'}
+                    {isAr ? 'إنشاء حساب مجاني' : 'Create Free Account'}
                   </Button>
                   <Button
                     variant="outline"
@@ -667,7 +781,7 @@ export function PublicLandingPage({
                       onSignIn();
                     }}
                   >
-                    {t.signIn}
+                    {isAr ? 'تسجيل الدخول' : 'Log In'}
                   </Button>
                 </div>
               )}
@@ -675,809 +789,135 @@ export function PublicLandingPage({
           </div>
         </Drawer>
 
-        {/* Architectural Editorial Hero with Arched Parallax Stage */}
+        {/* 1. Full-Bleed Heritage Sana'a Hero Section */}
         <section
           id="top"
           ref={heroRef}
-          className="relative pt-12 pb-20 sm:pt-16 sm:pb-24 lg:pt-20 lg:pb-28 bg-academy-canvas overflow-hidden"
+          className="relative min-h-[78vh] max-h-[820px] flex items-center justify-center overflow-hidden bg-abc-green-dark"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            {/* Editorial Copy Column */}
-            <div className="lg:col-span-6 space-y-7">
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease: DHAD_EASE }}
-                className="flex items-center gap-3 text-xs font-semibold text-academy-emerald"
-              >
-                <span className="w-8 h-px bg-academy-gold" aria-hidden="true" />
-                <span>{t.heroKicker}</span>
-              </motion.div>
-
-              <div className="overflow-hidden">
-                <motion.h1
-                  initial={{ y: '22%', opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ duration: 0.85, delay: 0.08, ease: DHAD_EASE }}
-                  className="font-display-editorial text-[clamp(2.55rem,5vw,4.35rem)] font-bold leading-[1.12] text-academy-navy"
-                >
-                  {t.heroTitle}
-                </motion.h1>
-              </div>
-
-              <motion.p
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.72, delay: 0.22, ease: DHAD_EASE }}
-                className="text-base sm:text-lg text-academy-muted leading-[1.75] max-w-xl"
-              >
-                {t.heroBody}
-              </motion.p>
-
-              <motion.div
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.72, delay: 0.34, ease: DHAD_EASE }}
-                className="flex flex-wrap items-center gap-4 pt-1"
-              >
-                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    onClick={onStartPlacement}
-                    className="group rounded-full px-8 shadow-[0_14px_30px_rgba(19,133,114,0.24)]"
-                  >
-                    <span>{t.startPlacement}</span>
-                    <ArrowRight
-                      className={`w-4 h-4 transition-transform duration-200 ${
-                        lang === 'ar'
-                          ? 'rotate-180 group-hover:-translate-x-1'
-                          : 'group-hover:translate-x-1'
-                      }`}
-                    />
-                  </Button>
-                </motion.div>
-
-                <a
-                  href="#programs"
-                  className="group inline-flex items-center gap-2 text-sm font-semibold text-academy-navy hover:text-academy-emerald transition-colors px-2 py-2"
-                >
-                  <span className="border-b border-academy-navy/30 group-hover:border-academy-emerald pb-0.5 transition-colors">
-                    {t.explorePrograms}
-                  </span>
-                </a>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.7, delay: 0.48, ease: DHAD_EASE }}
-                className="pt-6 border-t border-academy-border flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-academy-subtle"
-              >
-                {!isAuthenticated ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={onSignIn}
-                      className="font-semibold text-academy-navy hover:text-academy-emerald transition-colors cursor-pointer"
-                    >
-                      {lang === 'ar' ? 'تسجيل الدخول للحساب' : 'Member Sign In'}
-                    </button>
-                    <span className="text-academy-border-strong" aria-hidden="true">·</span>
-                    <span>
-                      {lang === 'ar'
-                        ? 'بيئة آمنة بإشراف ولي الأمر'
-                        : 'Parent-linked kid safety'}
-                    </span>
-                    <span className="text-academy-border-strong" aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">CEFR Pre-A1 – C2</span>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={isAdmin && onOpenAdmin ? onOpenAdmin : onOpenPortal}
-                      className="font-semibold text-academy-emerald hover:underline underline-offset-4 cursor-pointer"
-                    >
-                      {isAdmin && onOpenAdmin
-                        ? lang === 'ar'
-                          ? 'فتح لوحة التحكم الإدارية'
-                          : 'Open Admin Console'
-                        : t.openPortal}
-                    </button>
-                    <span className="text-academy-border-strong" aria-hidden="true">·</span>
-                    <span>{lang === 'ar' ? 'مرحباً بعودتك' : 'Welcome back'}</span>
-                  </>
-                )}
-              </motion.div>
-            </div>
-
-            {/* Iconic Arched Parallax Visual Stage */}
-            <div className="lg:col-span-6 relative flex justify-center lg:justify-end">
-              <div className="relative w-full max-w-[520px]">
-                {/* Architectural Hairline Offset Arch */}
-                <div
-                  aria-hidden="true"
-                  className="hidden sm:block absolute -inset-3 -end-5 top-5 dhad-arch-frame border border-academy-gold/45 pointer-events-none"
-                />
-
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.94, y: 24 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ duration: 0.95, delay: 0.14, ease: DHAD_EASE }}
-                  className="relative dhad-arch-frame overflow-hidden aspect-[4/4.35] bg-[#E3F3EE] shadow-[0_30px_70px_rgba(20,36,58,0.14)]"
-                >
-                  <motion.img
-                    src={ACADEMY_IMAGES.hero}
-                    alt="Dhad desert fennec fox mascot waving warmly in a sunlit Arabic storybook world"
-                    style={{ y: heroImageY, scale: heroScale }}
-                    className="w-full h-full object-cover object-center will-change-transform"
-                    referrerPolicy="no-referrer"
-                  />
-                </motion.div>
-
-                {/* Live Interactive Greeting Companion Card */}
-                <motion.div
-                  style={{ y: heroFloatY }}
-                  initial={{ opacity: 0, y: 28 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.85, delay: 0.36, ease: DHAD_EASE }}
-                  className="relative sm:absolute -mt-10 sm:mt-0 sm:-bottom-6 sm:-start-10 bg-academy-surface/95 backdrop-blur-md border border-academy-border rounded-[22px] px-5 py-4 shadow-[0_18px_42px_rgba(20,36,58,0.12)] flex items-center justify-between gap-5 max-w-[330px] mx-auto sm:mx-0 will-change-transform"
-                >
-                  <div className="min-w-0">
-                    <div className="font-arabic-display text-xl font-bold text-academy-navy leading-snug">
-                      أَهْلًا بِكَ فِي ضَاد
-                    </div>
-                    <div className="text-[11px] text-academy-subtle mt-0.5 truncate">
-                      {lang === 'ar'
-                        ? 'اضغط للاستماع إلى التحية العربية'
-                        : 'Tap to hear the Arabic greeting'}
-                    </div>
-                  </div>
-                  <ArabicAudioButton text="أهلاً بك! هيا نتعلم العربية مع ضاد" label="" size="md" />
-                </motion.div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Kinetic Midnight-Navy Calligraphy Ribbon */}
-        <div className="bg-academy-navy gaa-geo-pattern-dark py-5 sm:py-6 border-y border-white/10">
-          <KineticMarquee items={marqueeItems} />
-        </div>
-
-        {/* Signature Interactive Phonetics Instrument */}
-        <ArabicLetterPlayground />
-
-        {/* Programs Discovery Showcase with Spring layoutId Tabs */}
-        <section
-          id="programs"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-28 space-y-12"
-        >
-          <EditorialReveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
-            <div className="max-w-2xl space-y-3">
-              <div className="flex items-center gap-3 text-xs font-semibold text-academy-emerald">
-                <span className="w-7 h-px bg-academy-emerald" aria-hidden="true" />
-                <span>{lang === 'ar' ? 'المناهج المعتمدة' : 'Structured Curricula'}</span>
-              </div>
-              <h2 className="font-display-editorial text-3xl sm:text-4xl font-semibold text-academy-navy leading-tight">
-                {t.programsTitle}
-              </h2>
-              <p className="text-academy-muted leading-relaxed text-base">{t.programsLead}</p>
-            </div>
-
-            {/* Segmented Switcher with Sliding Spring Indicator */}
-            <div
-              role="tablist"
-              aria-label="Filter programs by age track"
-              className="inline-flex items-center p-1 rounded-full bg-academy-surface-muted border border-academy-border self-start"
-            >
-              {trackTabs.map((tab) => {
-                const active = ageFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setAgeFilter(tab.id)}
-                    className={`relative px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
-                      active ? 'text-white' : 'text-academy-muted hover:text-academy-navy'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="dhad-track-tab-pill"
-                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                        className="absolute inset-0 rounded-full bg-academy-navy"
-                      />
-                    )}
-                    <span className="relative z-10 inline-flex items-center gap-1.5">
-                      <span>{tab.label}</span>
-                      <span
-                        className={`font-mono tabular-nums text-[11px] ${
-                          active ? 'text-academy-gold' : 'text-academy-subtle'
-                        }`}
-                      >
-                        {tab.count}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </EditorialReveal>
-
-          {/* Refined Search & Level Controls */}
-          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center pb-2 border-b border-academy-border/70">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="w-4 h-4 text-academy-subtle absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={programSearch}
-                onChange={(e) => setProgramSearch(e.target.value)}
-                placeholder={lang === 'ar' ? 'ابحث في البرامج…' : 'Search programs…'}
-                aria-label="Search programs"
-                className="w-full rounded-full border border-academy-border bg-academy-surface ps-10 pe-4 py-2.5 min-h-[42px] text-sm text-academy-ink placeholder:text-academy-subtle/75 focus:border-academy-emerald focus:outline-none focus:ring-2 focus:ring-academy-emerald/15"
-              />
-            </div>
-            <Select
-              aria-label="Filter by CEFR level"
-              value={levelFilter}
-              onChange={(e) => setLevelFilter(e.target.value)}
-              className="sm:w-52 bg-academy-surface rounded-full"
-            >
-              <option value="all">{lang === 'ar' ? 'كل مستويات CEFR' : 'All CEFR Levels'}</option>
-              {availableLevels.map((lvl) => (
-                <option key={lvl} value={lvl}>
-                  CEFR {lvl}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          {filteredPrograms.length === 0 ? (
-            <div className="bg-academy-surface border border-academy-border rounded-[24px] p-12 text-center space-y-4">
-              <p className="text-sm text-academy-muted">
-                {lang === 'ar'
-                  ? 'لا توجد برامج مطابقة للبحث الحالي.'
-                  : 'No programs match the selected filters.'}
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setAgeFilter('all');
-                  setLevelFilter('all');
-                  setProgramSearch('');
-                }}
-              >
-                {lang === 'ar' ? 'إعادة ضبط الفلاتر' : 'Reset Filters'}
-              </Button>
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-2 gap-8">
-              <AnimatePresence mode="popLayout">
-                {filteredPrograms.map((program, idx) => {
-                  const progCourses = displayCourses.filter((c) => c.programId === program.id);
-                  const progLessonCount = displayLessons.filter((l) =>
-                    progCourses.some((c) => c.id === l.courseId)
-                  ).length;
-                  return (
-                    <motion.div
-                      key={program.id}
-                      layout
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      transition={{ duration: 0.45, delay: idx * 0.06, ease: DHAD_EASE }}
-                    >
-                      <ProgramCard
-                        program={program}
-                        imageUrl={
-                          program.targetAgeGroup === 'kids'
-                            ? ACADEMY_IMAGES.kids
-                            : ACADEMY_IMAGES.adults
-                        }
-                        courseCount={progCourses.length}
-                        lessonCount={progLessonCount}
-                        onViewDetails={() => {
-                          setSelectedProgram(program);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        onPrimaryAction={isAuthenticated ? onOpenPortal : onStartPlacement}
-                        primaryLabel={
-                          isAuthenticated ? t.openPortal : lang === 'ar' ? 'ابدأ الآن' : 'Start'
-                        }
-                      />
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
-            </div>
-          )}
-
-          {/* Free Preview Lessons Editorial Row */}
-          {previewLessons.length > 0 && (
-            <EditorialReveal className="pt-10 space-y-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-academy-border pt-10">
-                <h3 className="font-display-editorial text-2xl font-semibold text-academy-navy">
-                  {lang === 'ar' ? 'دروس معاينة مجانية' : 'Sample Free Preview Lessons'}
-                </h3>
-                <span className="text-xs text-academy-subtle">
-                  {lang === 'ar'
-                    ? 'انقر على أي درس للاستماع للنطق العربي'
-                    : 'Select any lesson to inspect the reading passage and audio'}
-                </span>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-7">
-                {previewLessons.map((lesson, idx) => (
-                  <motion.button
-                    key={lesson.id}
-                    type="button"
-                    whileHover={{ y: -5 }}
-                    transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-                    onClick={() => setPreviewLesson(lesson)}
-                    className="group w-full h-full text-start bg-academy-surface border border-academy-border hover:border-academy-emerald/40 rounded-[22px] overflow-hidden cursor-pointer flex flex-col shadow-[var(--shadow-soft)]"
-                  >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-academy-surface-muted">
-                      <img
-                        src={getPreviewImageForLesson(lesson, idx)}
-                        alt={lang === 'ar' ? lesson.titleAr : lesson.titleEn}
-                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-academy-navy/70 via-academy-navy/15 to-transparent" />
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="w-13 h-13 rounded-full bg-academy-surface/95 text-academy-navy flex items-center justify-center shadow-[var(--shadow-card)] transition-all duration-300 group-hover:scale-110 group-hover:bg-academy-emerald group-hover:text-white">
-                          <Play
-                            className={`w-5 h-5 ${lang === 'ar' ? 'rotate-180 -ms-0.5' : 'ms-0.5'}`}
-                          />
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3.5 inset-x-4 flex items-center justify-between text-[11px] font-mono tabular-nums text-white">
-                        <span>
-                          CEFR {lesson.levelCode} · {lesson.estimatedMinutes ?? 15} min
-                        </span>
-                        <span className="font-sans font-semibold text-academy-gold-soft">
-                          {t.freePreview}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="p-5 flex flex-col flex-1 justify-between gap-3">
-                      <div className="font-semibold text-academy-navy text-base leading-snug group-hover:text-academy-emerald transition-colors">
-                        {lang === 'ar' ? lesson.titleAr : lesson.titleEn}
-                      </div>
-                      <div className="font-arabic-display text-xl text-academy-navy/85 line-clamp-1 pt-3 border-t border-academy-border">
-                        {lesson.arabicPassage}
-                      </div>
-                    </div>
-                  </motion.button>
-                ))}
-              </div>
-            </EditorialReveal>
-          )}
-        </section>
-
-        {/* Signature Sticky 6-Chapter Learning Journey (Replaces 3x2 Rainbow AI Grid) */}
-        <section id="methodology" className="bg-academy-surface border-y border-academy-border">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-28">
-            <EditorialReveal className="max-w-2xl space-y-3 mb-14">
-              <div className="flex items-center gap-3 text-xs font-semibold text-academy-emerald">
-                <span className="w-7 h-px bg-academy-emerald" aria-hidden="true" />
-                <span>{lang === 'ar' ? 'رحلة الإتقان' : 'The Methodology'}</span>
-              </div>
-              <h2 className="font-display-editorial text-3xl sm:text-4xl font-semibold text-academy-navy leading-tight">
-                {t.howTitle}
-              </h2>
-              <p className="text-academy-muted leading-relaxed text-base">
-                {lang === 'ar'
-                  ? 'ست محطات مترابطة تقودك بسلاسة من الحرف الأول إلى الحوار الواثق والشهادة الموثّقة.'
-                  : 'Six interconnected chapters guiding learners from their very first Arabic sound to confident fluency and verified certification.'}
-              </p>
-            </EditorialReveal>
-
-            <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-              {/* Sticky Arched Visual Chapter Stage */}
-              <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
-                <div className="relative dhad-arch-frame overflow-hidden aspect-[4/4.2] bg-academy-surface-muted shadow-[0_24px_56px_rgba(20,36,58,0.12)]">
-                  <AnimatePresence mode="wait">
-                    <motion.img
-                      key={activeJourney.num}
-                      src={activeJourney.image}
-                      alt={activeJourney.title}
-                      initial={{ opacity: 0, scale: 1.06 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      transition={{ duration: 0.55, ease: DHAD_EASE }}
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  </AnimatePresence>
-                  <div className="absolute inset-0 bg-gradient-to-t from-academy-navy/70 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-5 inset-x-6 flex items-end justify-between gap-4 text-white">
-                    <span className="text-xs sm:text-sm font-medium drop-shadow-sm">
-                      {activeJourney.caption}
-                    </span>
-                    <span className="font-mono tabular-nums text-xs text-academy-gold shrink-0">
-                      {activeJourney.num} / 06
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Clean Hairline-Divided Editorial Chapter Index */}
-              <div className="lg:col-span-7 divide-y divide-academy-border border-y border-academy-border">
-                {journeySteps.map((step, idx) => {
-                  const isActive = activeJourneyIdx === idx;
-                  return (
-                    <button
-                      key={step.num}
-                      type="button"
-                      onMouseEnter={() => setActiveJourneyIdx(idx)}
-                      onClick={() => setActiveJourneyIdx(idx)}
-                      className="relative w-full text-start py-6 sm:py-7 ps-6 pe-3 flex items-start justify-between gap-6 cursor-pointer group transition-colors"
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="dhad-journey-active-bar"
-                          transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                          className="absolute inset-y-3 start-0 w-[3px] rounded-full bg-academy-emerald"
-                        />
-                      )}
-                      <div className="space-y-2 max-w-xl">
-                        <div className="flex items-baseline gap-4">
-                          <span
-                            className={`font-mono tabular-nums text-xs font-semibold transition-colors ${
-                              isActive ? 'text-academy-emerald' : 'text-academy-subtle'
-                            }`}
-                          >
-                            {step.num}
-                          </span>
-                          <h3
-                            className={`font-display-editorial text-xl sm:text-2xl font-semibold transition-colors ${
-                              isActive
-                                ? 'text-academy-navy'
-                                : 'text-academy-navy/65 group-hover:text-academy-navy'
-                            }`}
-                          >
-                            {step.title}
-                          </h3>
-                        </div>
-                        <p
-                          className={`text-sm sm:text-base leading-relaxed ps-8 transition-colors ${
-                            isActive ? 'text-academy-muted' : 'text-academy-subtle/80'
-                          }`}
-                        >
-                          {step.desc}
-                        </p>
-                      </div>
-                      <ArrowRight
-                        className={`w-4 h-4 shrink-0 mt-2 transition-all duration-300 ${
-                          isActive
-                            ? 'text-academy-emerald opacity-100'
-                            : 'text-academy-border-strong opacity-40 group-hover:opacity-100'
-                        } ${lang === 'ar' ? 'rotate-180' : ''}`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Full-Bleed Parallax Atelier Band */}
-        <section className="relative h-[540px] sm:h-[600px] w-full overflow-hidden bg-academy-navy">
-          <ParallaxFrame
-            src={ACADEMY_IMAGES.atelier}
-            alt="Sunlit modern Arabic calligraphy atelier with bamboo reed pen, inkwell, linen notebook, and warm stone arch"
-            strength={56}
-            className="absolute inset-0 w-full h-full"
+          {/* Panoramic Old Sana'a Background with Parallax */}
+          <motion.img
+            src={ACADEMY_IMAGES.heroSanaa}
+            alt={
+              isAr
+                ? 'منظر بانورامي لمدينة صنعاء القديمة عند الغروب بمعمارها التراثي الأصيل'
+                : 'Panoramic golden-hour view of Old Sana’a heritage mud-brick architecture'
+            }
+            style={{ y: heroBgY, scale: heroBgScale }}
+            className="absolute inset-0 w-full h-full object-cover object-center will-change-transform"
+            referrerPolicy="no-referrer"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-academy-navy/88 via-academy-navy/48 to-academy-navy/25" />
 
-          <div className="relative h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-14 sm:pb-20">
-            <EditorialReveal className="max-w-2xl space-y-5 text-white">
-              <div className="inline-flex items-center gap-2.5 text-xs font-semibold text-academy-gold">
-                <Calendar className="w-4 h-4 shrink-0" />
-                <span>
-                  {lang === 'ar'
-                    ? 'حصص مباشرة بتوقيتك المحلي'
-                    : 'Live studio sessions in your timezone'}
-                </span>
-              </div>
-              <h2 className="font-display-editorial text-3xl sm:text-5xl font-bold leading-[1.15]">
-                {t.classroomTitle}
-              </h2>
-              <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-xl">
-                {t.classroomDesc}
-              </p>
-              <p className="text-xs text-white/65 pt-2 border-t border-white/15 max-w-lg">
-                {t.classroomSandboxNote}
-              </p>
-            </EditorialReveal>
+          {/* Measured Warm Charcoal-Forest Contrast Scrim */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-[#1a2819]/70 via-[#1f311c]/58 to-[#1c2b1a]/78"
+          />
+
+          {/* Centered Confident Hero Copy */}
+          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20 text-center text-white space-y-6">
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: DHAD_EASE }}
+              className="text-sm sm:text-base font-medium tracking-wide text-abc-gold-bright"
+            >
+              {isAr
+                ? 'أكاديمية ضَاد · العربية لجميع الأعمار'
+                : 'Dhad Academy · Arabic Classes for All Ages'}
+            </motion.p>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.08, ease: DHAD_EASE }}
+              className="font-display-editorial text-[clamp(2.35rem,5vw,4.1rem)] font-bold leading-[1.15] text-white"
+            >
+              {isAr
+                ? 'أنت تحدّد أهدافك، ونحن نُنجز الباقي'
+                : 'You Define Your Goals, We Do the Rest.'}
+            </motion.h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.18, ease: DHAD_EASE }}
+              className="text-base sm:text-xl text-white/90 leading-relaxed max-w-2xl mx-auto"
+            >
+              {isAr
+                ? 'تعلّم اللغة العربية لم يكن بهذه السهولة والمتعة من قبل — حصص فردية مباشرة مع معلمين ناطقين بالعربية.'
+                : 'Learning Arabic was never this easy and fun — live 1:1 classes tailored for children and adults.'}
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.28, ease: DHAD_EASE }}
+              className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-3"
+            >
+              <button
+                type="button"
+                onClick={onStartPlacement}
+                className="group inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_14px_30px_rgba(0,0,0,0.28)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
+              >
+                <span>{isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}</span>
+                <ArrowRight
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isAr ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'
+                  }`}
+                />
+              </button>
+
+              <a
+                href="#classes"
+                className="inline-flex items-center justify-center px-6 py-3 rounded-lg border border-white/50 text-white hover:bg-white/15 font-semibold text-sm sm:text-base transition-colors whitespace-nowrap min-h-[48px]"
+              >
+                {isAr ? 'استعرض المستويات' : 'Explore Classes'}
+              </a>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.7, delay: 0.4 }}
+              className="pt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-sm text-white/85"
+            >
+              <span>{isAr ? '12 حصة شهرية' : '12 monthly classes'}</span>
+              <span aria-hidden="true">·</span>
+              <span>{isAr ? 'حصص فردية 1:1' : '1:1 native teachers'}</span>
+              <span aria-hidden="true">·</span>
+              <span>{isAr ? 'حصة تجريبية مجانية' : 'Free trial included'}</span>
+            </motion.div>
           </div>
+
+          {/* Subtle Botanical Sage Base Accent Line */}
+          <div
+            aria-hidden="true"
+            className="absolute bottom-0 inset-x-0 h-1.5 bg-gradient-to-r from-abc-green-deep via-abc-sage to-abc-olive"
+          />
         </section>
 
-        {/* Educators Editorial Gallery + Hairline Architectural Pillars */}
-        <section
-          id="teachers"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-28 space-y-20"
-        >
-          <div className="space-y-12">
-            <EditorialReveal className="max-w-2xl space-y-3">
-              <div className="flex items-center gap-3 text-xs font-semibold text-academy-emerald">
-                <span className="w-7 h-px bg-academy-emerald" aria-hidden="true" />
-                <span>{lang === 'ar' ? 'نخبة المعلمين' : 'Dedicated Faculty'}</span>
-              </div>
-              <h2 className="font-display-editorial text-3xl sm:text-4xl font-semibold text-academy-navy leading-tight">
-                {t.teachersTitle}
-              </h2>
-              <p className="text-academy-muted leading-relaxed text-base">{t.teachersLead}</p>
-            </EditorialReveal>
-
-            <div className="grid md:grid-cols-3 gap-7">
-              {displayTeachers.map((teacher, idx) => (
-                <EditorialReveal key={teacher.id} delay={idx * 0.08}>
-                  <TeacherCard teacher={teacher} />
-                </EditorialReveal>
-              ))}
-            </div>
-          </div>
-
-          {/* Hairline-Divided 4-Column Trust Pillars (Zero Box Clutter) */}
-          <EditorialReveal className="pt-14 border-t border-academy-border space-y-8">
-            <h3 className="font-display-editorial text-2xl sm:text-3xl font-semibold text-academy-navy">
-              {lang === 'ar'
-                ? 'ركائز الثقة والجودة في الأكاديمية'
-                : 'Built on academic integrity & safety'}
-            </h3>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-academy-border border-y border-academy-border">
-              {academyPillars.map((pillar, idx) => (
-                <div
-                  key={idx}
-                  className="py-7 sm:py-8 lg:px-6 first:lg:ps-0 last:lg:pe-0 space-y-3"
-                >
-                  <span className="font-mono tabular-nums text-xs font-semibold text-academy-gold">
-                    {pillar.num}
-                  </span>
-                  <h4 className="text-base font-semibold text-academy-navy leading-snug">
-                    {pillar.title}
-                  </h4>
-                  <p className="text-xs sm:text-sm text-academy-muted leading-relaxed">
-                    {pillar.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </EditorialReveal>
-        </section>
-
-        {/* Family & Learner Editorial Voices */}
-        {activeTestimonial && (
-          <section className="bg-academy-canvas border-t border-academy-border">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-28 space-y-14">
-              <EditorialReveal className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                <div className="max-w-2xl space-y-3">
-                  <div className="flex items-center gap-3 text-xs font-semibold text-academy-emerald">
-                    <span className="w-7 h-px bg-academy-emerald" aria-hidden="true" />
-                    <span>
-                      {lang === 'ar' ? 'أصوات الأسر والمتعلمين' : 'Voices from Our Community'}
-                    </span>
-                  </div>
-                  <h2 className="font-display-editorial text-3xl sm:text-4xl font-semibold text-academy-navy leading-tight">
-                    {lang === 'ar'
-                      ? 'تجارب حقيقية في إتقان العربية الفصحى'
-                      : 'Real progress trusted by families worldwide'}
-                  </h2>
-                </div>
-                <p className="text-xs sm:text-sm text-academy-subtle max-w-sm">
-                  {lang === 'ar'
-                    ? 'آراء مختارة لأولياء أمور ومتعلمين يتابعون مسارات الأطفال والبالغين.'
-                    : 'Stories shared by parents and adult students progressing across CEFR milestones.'}
-                </p>
-              </EditorialReveal>
-
-              <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-                {/* Active Quote Stage */}
-                <div className="lg:col-span-7 bg-academy-surface border border-academy-border rounded-[28px] p-8 sm:p-11 shadow-[0_14px_40px_rgba(20,36,58,0.05)] min-h-[290px] flex flex-col justify-between gap-8">
-                  <div className="flex items-center justify-between gap-4">
-                    <Quote className="w-8 h-8 text-academy-emerald/45 shrink-0" />
-                    <div
-                      className="flex items-center gap-1 text-academy-gold"
-                      aria-label={`${activeTestimonial.rating} out of 5 stars`}
-                    >
-                      {Array.from({ length: Math.max(1, Math.min(5, activeTestimonial.rating)) }).map(
-                        (_, i) => (
-                          <Star key={i} className="w-4 h-4 fill-current" />
-                        )
-                      )}
-                    </div>
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeTestimonial.id}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ duration: 0.35, ease: DHAD_EASE }}
-                      className="space-y-6"
-                    >
-                      <blockquote className="font-display-editorial text-xl sm:text-2xl lg:text-[1.65rem] font-medium text-academy-navy leading-[1.6]">
-                        “{lang === 'ar' ? activeTestimonial.quoteAr : activeTestimonial.quoteEn}”
-                      </blockquote>
-
-                      <div className="pt-5 border-t border-academy-border flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div className="font-semibold text-base text-academy-navy">
-                            {activeTestimonial.authorName}
-                          </div>
-                          <div className="text-xs text-academy-subtle mt-0.5">
-                            {lang === 'ar' ? activeTestimonial.roleAr : activeTestimonial.roleEn}
-                          </div>
-                        </div>
-                        {activeTestimonial.location && (
-                          <span className="font-mono text-[11px] text-academy-muted">
-                            {activeTestimonial.location}
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-
-                {/* Hairline Editorial Author Index */}
-                <div className="lg:col-span-5 divide-y divide-academy-border border-y border-academy-border">
-                  {displayTestimonials.map((item, idx) => {
-                    const isActive = idx === activeTestimonialIdx;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveTestimonialIdx(idx)}
-                        className="relative w-full text-start py-5 ps-5 pe-3 flex items-center justify-between gap-4 cursor-pointer group transition-colors"
-                      >
-                        {isActive && (
-                          <motion.span
-                            layoutId="dhad-testimonial-indicator"
-                            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                            className="absolute inset-y-2.5 start-0 w-[3px] rounded-full bg-academy-emerald"
-                          />
-                        )}
-                        <div className="min-w-0 space-y-1">
-                          <div
-                            className={`font-display-editorial text-base sm:text-lg font-semibold transition-colors ${
-                              isActive
-                                ? 'text-academy-navy'
-                                : 'text-academy-navy/65 group-hover:text-academy-navy'
-                            }`}
-                          >
-                            {item.authorName}
-                          </div>
-                          <div className="text-xs text-academy-subtle truncate">
-                            {lang === 'ar' ? item.roleAr : item.roleEn}
-                          </div>
-                        </div>
-                        <ArrowRight
-                          className={`w-4 h-4 shrink-0 transition-opacity ${
-                            isActive
-                              ? 'text-academy-emerald opacity-100'
-                              : 'text-academy-border-strong opacity-35 group-hover:opacity-90'
-                          } ${lang === 'ar' ? 'rotate-180' : ''}`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* Pricing Stage */}
-        <section id="pricing" className="bg-academy-surface border-y border-academy-border">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-28 space-y-14">
-            <EditorialReveal className="max-w-2xl space-y-3">
-              <div className="flex items-center gap-3 text-xs font-semibold text-academy-emerald">
-                <span className="w-7 h-px bg-academy-emerald" aria-hidden="true" />
-                <span>{lang === 'ar' ? 'خطط الاشتراك' : 'Membership Plans'}</span>
-              </div>
-              <h2 className="font-display-editorial text-3xl sm:text-4xl font-semibold text-academy-navy leading-tight">
-                {t.pricingTitle}
-              </h2>
-              <p className="text-academy-muted leading-relaxed text-base">{t.pricingLead}</p>
-            </EditorialReveal>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-              {displayPlans.map((plan, idx) => {
-                const highlight = plan.code === 'PRIVATE_LIVE';
+        {/* 2. Three Value Pillars Strip */}
+        <section className="bg-white border-b border-abc-sage-border/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+            <div className="grid md:grid-cols-3 gap-10 lg:gap-12">
+              {valuePillars.map((pillar, idx) => {
+                const Icon = pillar.icon;
                 return (
-                  <EditorialReveal key={plan.id} delay={idx * 0.06} className="flex">
-                    <motion.div
-                      whileHover={{ y: -5 }}
-                      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-                      className={`w-full rounded-[24px] p-7 flex flex-col gap-6 border transition-colors ${
-                        highlight
-                          ? 'bg-academy-navy text-white border-academy-navy shadow-[0_24px_48px_rgba(20,36,58,0.18)]'
-                          : 'bg-academy-canvas border-academy-border hover:border-academy-navy/30'
-                      }`}
-                    >
-                      <div className="space-y-2">
-                        {highlight && (
-                          <div className="text-[11px] font-semibold text-academy-gold tracking-wide">
-                            {lang === 'ar' ? 'الخيار الأكثر اكتمالاً' : 'Most structured live pace'}
-                          </div>
-                        )}
-                        <h3 className="font-display-editorial font-semibold text-xl">
-                          {lang === 'ar' ? plan.nameAr : plan.nameEn}
-                        </h3>
-                        <p
-                          className={`text-xs leading-relaxed ${
-                            highlight ? 'text-white/75' : 'text-academy-subtle'
-                          }`}
-                        >
-                          {lang === 'ar' ? plan.targetAudienceAr : plan.targetAudienceEn}
-                        </p>
-                      </div>
-
-                      <div>
-                        <span className="text-4xl font-semibold font-mono tabular-nums tracking-tight">
-                          ${plan.priceUsd}
-                        </span>
-                        <span
-                          className={`text-xs ms-1.5 ${
-                            highlight ? 'text-white/70' : 'text-academy-subtle'
-                          }`}
-                        >
-                          {plan.billingType === 'one_time'
-                            ? lang === 'ar'
-                              ? 'دفعة واحدة'
-                              : 'one-time'
-                            : lang === 'ar'
-                            ? '/ شهرياً'
-                            : '/ month'}
-                        </span>
-                      </div>
-
-                      <ul
-                        className={`text-xs space-y-3 flex-1 border-t pt-5 ${
-                          highlight
-                            ? 'text-white/85 border-white/15'
-                            : 'text-academy-muted border-academy-border'
-                        }`}
-                      >
-                        <li className="font-mono tabular-nums">
-                          {plan.liveCreditsMonthly ?? 0}{' '}
-                          {lang === 'ar' ? 'حصص مباشرة شهرياً' : 'live classes / month'}
-                        </li>
-                        <li>
-                          {plan.includesTeacherReview
-                            ? lang === 'ar'
-                              ? 'تصحيح واجبات من المعلم'
-                              : 'Teacher assignment feedback'
-                            : lang === 'ar'
-                            ? 'تصحيح تلقائي للأنشطة'
-                            : 'Automated activity grading'}
-                        </li>
-                        <li>
-                          {lang === 'ar'
-                            ? 'منهج فصحى بإصدار موثق'
-                            : 'Version-locked MSA syllabus'}
-                        </li>
-                      </ul>
-
-                      <Button
-                        variant={highlight ? 'secondary' : 'outline'}
-                        size="sm"
-                        onClick={() => onSelectPlan(plan)}
-                        className="w-full rounded-full"
-                      >
-                        {lang === 'ar' ? 'اختر الخطة' : 'Select Plan'}
-                      </Button>
-                    </motion.div>
+                  <EditorialReveal
+                    key={pillar.title}
+                    delay={idx * 0.08}
+                    className="text-center space-y-3.5 px-2"
+                  >
+                    <div className="mx-auto w-14 h-14 rounded-2xl bg-abc-sage-soft text-abc-green-deep flex items-center justify-center">
+                      <Icon className="w-7 h-7" strokeWidth={1.75} />
+                    </div>
+                    <h2 className="font-display-editorial text-xl font-bold text-abc-charcoal">
+                      {pillar.title}
+                    </h2>
+                    <p className="text-sm sm:text-[15px] text-abc-muted leading-relaxed max-w-sm mx-auto">
+                      {pillar.desc}
+                    </p>
                   </EditorialReveal>
                 );
               })}
@@ -1485,82 +925,327 @@ export function PublicLandingPage({
           </div>
         </section>
 
-        {/* Certificate Verification + Smooth AnimatePresence FAQ */}
-        <section
-          id="verify"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-28 grid lg:grid-cols-12 gap-14 lg:gap-16"
-        >
-          <EditorialReveal className="lg:col-span-5 space-y-5">
-            <div className="flex items-center gap-2.5 text-academy-gold">
-              <Award className="w-5 h-5 shrink-0" />
-              <span className="text-xs font-semibold">
-                {lang === 'ar' ? 'سجل التحقق الرسمي' : 'Official Registry'}
-              </span>
-            </div>
-            <h2 className="font-display-editorial text-3xl font-semibold text-academy-navy">
-              {t.verifyTitle}
-            </h2>
-            <p className="text-sm text-academy-muted leading-relaxed">{t.verifyLead}</p>
+        {/* 3. Simple Monthly Plan Spotlight ($59.99 / mo) */}
+        <section id="pricing" className="bg-abc-sage-mist border-b border-abc-sage-border/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
+            <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+              <EditorialReveal className="lg:col-span-6 space-y-6">
+                <p className="text-sm font-semibold text-abc-green-deep">
+                  {isAr ? 'الباقة الشهرية الموحّدة' : 'Simple Monthly Plan'}
+                </p>
 
-            <form onSubmit={handleVerify} className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <div className="flex-1 min-w-0">
-                <Input
-                  type="text"
-                  value={certCode}
-                  onChange={(e) => setCertCode(e.target.value)}
-                  placeholder="GAA-2026-A1-001"
-                  aria-label="Certificate verification code"
-                  className="font-mono uppercase bg-academy-surface rounded-full"
-                />
-              </div>
-              <Button type="submit" disabled={certLoading} className="rounded-full px-6">
-                {certLoading ? t.loading : t.verifyButton}
-              </Button>
-            </form>
-
-            {certResult === 'not_found' && (
-              <Alert tone="error">
-                {lang === 'ar'
-                  ? 'لم يُعثر على شهادة مطابقة لهذا الرمز.'
-                  : 'No official certificate record matches that verification code.'}
-              </Alert>
-            )}
-
-            {certResult && certResult !== 'not_found' && (
-              <Alert
-                tone={certResult.status === 'valid' ? 'success' : 'warning'}
-                title={
-                  certResult.status === 'valid'
-                    ? lang === 'ar'
-                      ? 'شهادة صالحة ومعتمدة'
-                      : 'Verified Valid Certificate'
-                    : lang === 'ar'
-                    ? 'شهادة ملغاة'
-                    : 'Revoked Certificate'
-                }
-              >
-                <div className="space-y-1">
-                  <div className="font-semibold text-academy-navy">
-                    {certResult.studentFirstName} —{' '}
-                    {lang === 'ar'
-                      ? certResult.programTitleAr || certResult.programTitleEn
-                      : certResult.programTitleEn}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <span className="font-display-editorial text-4xl sm:text-5xl font-bold text-abc-green-dark tabular-nums">
+                      $59.99
+                    </span>
+                    <span className="text-lg font-medium text-abc-muted">
+                      {isAr ? '/ شهرياً' : '/ per month'}
+                    </span>
                   </div>
-                  <div className="text-xs text-academy-subtle font-mono tabular-nums">
-                    {certResult.verificationCode} · CEFR {certResult.levelCode} ·{' '}
-                    {certResult.issuedAtIso.slice(0, 10)}
-                  </div>
+                  <p className="text-sm font-medium text-abc-olive">
+                    {isAr
+                      ? 'تشمل حصة تجريبية مجانية بالكامل قبل بدء الاشتراك'
+                      : 'Includes a complimentary Free Trial lesson before billing'}
+                  </p>
                 </div>
-              </Alert>
-            )}
-          </EditorialReveal>
 
-          <EditorialReveal delay={0.1} className="lg:col-span-7 space-y-6">
-            <h2 className="font-display-editorial text-3xl font-semibold text-academy-navy">
-              {t.faqTitle}
-            </h2>
-            <div className="divide-y divide-academy-border border-y border-academy-border">
-              {ACADEMY_FAQS.map((faq, idx) => {
+                <ul className="space-y-3 pt-1">
+                  {planFeatures.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-3 text-sm sm:text-[15px] text-abc-charcoal leading-relaxed"
+                    >
+                      <span className="mt-1 w-5 h-5 rounded-full bg-abc-sage/30 text-abc-green-dark flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="pt-2 flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => onSelectPlan(featuredMonthlyPlan)}
+                    className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-sm sm:text-base shadow-[0_8px_20px_rgba(230,190,41,0.28)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[46px]"
+                  >
+                    <span>{isAr ? 'احجز تجربتك المجانية' : 'Claim Free Trial'}</span>
+                    <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onStartPlacement}
+                    className="text-sm font-semibold text-abc-green-deep hover:text-abc-green-dark underline underline-offset-4 cursor-pointer"
+                  >
+                    {isAr ? 'أو حدّد مستواك أولاً' : 'Or take placement check'}
+                  </button>
+                </div>
+              </EditorialReveal>
+
+              <EditorialReveal delay={0.1} className="lg:col-span-6">
+                <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-abc-sage-soft to-abc-olive-soft shadow-[0_20px_50px_rgba(44,80,38,0.12)]">
+                  <img
+                    src={ACADEMY_IMAGES.kidsStudyPhoto}
+                    alt={
+                      isAr
+                        ? 'أطفال يتعلمون اللغة العربية بسعادة مع الكتب المصورة والأجهزة اللوحية'
+                        : 'Smiling children learning Arabic together with an illustrated storybook and tablet'
+                    }
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              </EditorialReveal>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Three-Tier Course Cards: Arabic 100 / 200 / 300 with Free Trial Badge */}
+        <section id="classes" className="bg-white border-b border-abc-sage-border/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 space-y-12">
+            <EditorialReveal className="text-center max-w-2xl mx-auto space-y-3">
+              <p className="text-sm font-semibold text-abc-green-deep">
+                {isAr ? 'اختر المسار المناسب لك' : 'Choose Your Level'}
+              </p>
+              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal">
+                {isAr ? 'مستويات تعلّم العربية' : 'Arabic Classes'}
+              </h2>
+              <p className="text-sm sm:text-base text-abc-muted leading-relaxed">
+                {isAr
+                  ? 'ثلاثة مستويات واضحة متدرجة من التأسيس حتى الطلاقة المتقدمة، وتبدأ جميعها بحصة تجريبية مجانية.'
+                  : 'Three clear, progressive tiers from beginner foundations to advanced fluency—each starting with a free trial.'}
+              </p>
+            </EditorialReveal>
+
+            <div className="grid md:grid-cols-3 gap-7 items-stretch">
+              {courseTiers.map((tier, idx) => (
+                <EditorialReveal
+                  key={tier.id}
+                  delay={idx * 0.08}
+                  className="flex flex-col h-full"
+                >
+                  <div
+                    className={`flex flex-col h-full rounded-2xl overflow-hidden bg-white transition-transform duration-200 hover:-translate-y-1 ${
+                      tier.featured
+                        ? 'border-2 border-abc-olive shadow-[0_18px_42px_rgba(111,117,35,0.14)]'
+                        : 'border border-abc-sage-border shadow-[0_10px_28px_rgba(44,80,38,0.06)]'
+                    }`}
+                  >
+                    {/* Clean Colored Level Header Band */}
+                    <div className={`${tier.headerBgClass} text-white px-6 py-7 space-y-2.5 text-center`}>
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-abc-gold text-abc-charcoal text-xs font-bold tracking-wide">
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isAr ? 'تجربة مجانية' : 'Free Trial'}</span>
+                      </div>
+
+                      <div className="font-mono text-xs tracking-widest text-white/85 pt-1">
+                        {tier.code}
+                      </div>
+
+                      <h3 className="font-display-editorial text-2xl sm:text-[26px] font-bold leading-snug">
+                        {isAr ? tier.levelLabelAr : tier.levelLabelEn}
+                      </h3>
+
+                      <p className="text-xs sm:text-sm text-white/90">
+                        {isAr ? tier.titleAr : tier.titleEn}
+                      </p>
+                    </div>
+
+                    {/* Price + Features Body */}
+                    <div className="p-6 sm:p-7 flex flex-col flex-1 justify-between gap-6">
+                      <div className="space-y-5">
+                        <div className="text-center pb-5 border-b border-abc-sage-border">
+                          <div className="flex items-baseline justify-center gap-1.5">
+                            <span
+                              className={`font-display-editorial text-3xl sm:text-4xl font-bold tabular-nums ${tier.accentTextClass}`}
+                            >
+                              {tier.price}
+                            </span>
+                            <span className="text-xs sm:text-sm text-abc-muted">
+                              {isAr ? '/ شهرياً' : '/ per month'}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-sm text-abc-muted leading-relaxed mt-2.5">
+                            {isAr ? tier.summaryAr : tier.summaryEn}
+                          </p>
+                        </div>
+
+                        <ul className="space-y-3">
+                          {(isAr ? tier.featuresAr : tier.featuresEn).map((feat) => (
+                            <li
+                              key={feat}
+                              className="flex items-start gap-2.5 text-sm text-abc-charcoal leading-snug"
+                            >
+                              <Check
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${tier.accentTextClass}`}
+                                strokeWidth={2.4}
+                              />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="space-y-2.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={onStartPlacement}
+                          className={`w-full py-3 px-5 rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[44px] ${
+                            tier.featured
+                              ? 'bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal'
+                              : 'bg-abc-green-deep hover:bg-abc-green-dark text-white'
+                          }`}
+                        >
+                          {isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSyllabus(tier.targetProgramSlug)}
+                          className="w-full py-1.5 text-xs font-semibold text-abc-muted hover:text-abc-green-deep transition-colors cursor-pointer"
+                        >
+                          {isAr ? 'عرض تفاصيل المنهج' : 'View Full Syllabus'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </EditorialReveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Four Benefits Grid & Cultural / Live Study Gallery */}
+        <section id="benefits" className="bg-abc-sage-soft border-b border-abc-sage-border/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
+            <div className="grid lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+              <EditorialReveal className="lg:col-span-6 space-y-8">
+                <div className="space-y-3">
+                  <p className="text-sm font-semibold text-abc-green-deep">
+                    {isAr ? 'ماذا يتعلّم الطالب؟' : 'Why Learn With Dhad'}
+                  </p>
+                  <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal leading-tight">
+                    {isAr
+                      ? 'تجربة عربية متكاملة تجمع المتعة بالنتائج الحقيقية'
+                      : 'Built for meaningful progress, culture, and flexibility.'}
+                  </h2>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-x-7 gap-y-8">
+                  {keyBenefits.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={item.title} className="space-y-2.5">
+                        <div className="w-11 h-11 rounded-xl bg-white border border-abc-sage-border text-abc-green-deep flex items-center justify-center shadow-[0_2px_8px_rgba(44,80,38,0.05)]">
+                          <Icon className="w-5 h-5" strokeWidth={1.85} />
+                        </div>
+                        <h3 className="font-semibold text-base text-abc-charcoal leading-snug">
+                          {item.title}
+                        </h3>
+                        <p className="text-sm text-abc-muted leading-relaxed">{item.desc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </EditorialReveal>
+
+              <EditorialReveal delay={0.1} className="lg:col-span-6 grid sm:grid-cols-2 gap-5 items-stretch">
+                <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[300px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-sage-mist to-abc-olive-soft shadow-[0_16px_38px_rgba(44,80,38,0.12)]">
+                  <img
+                    src={ACADEMY_IMAGES.liveTutoringPhoto}
+                    alt={
+                      isAr
+                        ? 'طالبة تبتسم أثناء حصة عربية مباشرة عبر الإنترنت'
+                        : 'Smiling student enjoying a live 1:1 online Arabic tutoring session'
+                    }
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[300px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-olive-soft to-abc-sage-mist shadow-[0_16px_38px_rgba(44,80,38,0.12)]">
+                  <img
+                    src={ACADEMY_IMAGES.cultureCalligraphy}
+                    alt={
+                      isAr
+                        ? 'أدوات الخط العربي التقليدي مع دفتر كتابة وفرع زيتون وكوب شاي بالنعناع'
+                        : 'Arabic calligraphy reed pen, open notebook, olive branch, and mint tea on a sunlit desk'
+                    }
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              </EditorialReveal>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. Three-Step Journey ("Start a Fun Journey Today") */}
+        <section id="journey" className="bg-white border-b border-abc-sage-border/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 space-y-12">
+            <EditorialReveal className="text-center max-w-2xl mx-auto space-y-3">
+              <p className="text-sm font-semibold text-abc-green-deep">
+                {isAr ? 'خطوات بسيطة للانطلاقة' : 'How It Works'}
+              </p>
+              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal">
+                {isAr ? 'ابدأ رحلة ممتعة في العربية اليوم' : 'Start a Fun Journey Today'}
+              </h2>
+            </EditorialReveal>
+
+            <div className="grid md:grid-cols-3 gap-8 lg:gap-10">
+              {enrollmentSteps.map((step, idx) => (
+                <EditorialReveal
+                  key={step.num}
+                  delay={idx * 0.08}
+                  className="text-center space-y-4 px-3"
+                >
+                  <div className="mx-auto w-14 h-14 rounded-full bg-abc-green-deep text-white font-mono text-lg font-bold flex items-center justify-center tabular-nums shadow-[0_10px_24px_rgba(61,110,53,0.22)]">
+                    {step.num}
+                  </div>
+                  <h3 className="font-display-editorial text-xl font-bold text-abc-charcoal">
+                    {step.title}
+                  </h3>
+                  <p className="text-sm sm:text-[15px] text-abc-muted leading-relaxed max-w-xs mx-auto">
+                    {step.desc}
+                  </p>
+                </EditorialReveal>
+              ))}
+            </div>
+
+            <div className="text-center pt-2">
+              <button
+                type="button"
+                onClick={isAuthenticated ? onOpenPortal : triggerSignUp}
+                className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_10px_24px_rgba(230,190,41,0.3)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
+              >
+                <span>
+                  {isAuthenticated
+                    ? t.openPortal
+                    : isAr
+                    ? 'سجّل الآن وجرّب مجاناً'
+                    : 'Enroll Today'}
+                </span>
+                <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. FAQ Accordion */}
+        <section id="faq" className="bg-abc-sage-mist">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 space-y-10">
+            <EditorialReveal className="text-center space-y-3">
+              <p className="text-sm font-semibold text-abc-green-deep">
+                {isAr ? 'لديك استفسار؟' : 'Common Questions'}
+              </p>
+              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal">
+                {t.faqTitle}
+              </h2>
+            </EditorialReveal>
+
+            <div className="divide-y divide-abc-sage-border border-y border-abc-sage-border bg-white rounded-2xl px-6 sm:px-8 shadow-[0_8px_24px_rgba(44,80,38,0.04)]">
+              {faqs.map((faq, idx) => {
                 const isOpen = openFaq === idx;
                 return (
                   <div key={idx} className="py-5">
@@ -1570,12 +1255,12 @@ export function PublicLandingPage({
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                       className="w-full flex items-center justify-between gap-4 text-start cursor-pointer py-0.5 group"
                     >
-                      <span className="font-semibold text-sm sm:text-base text-academy-navy group-hover:text-academy-emerald transition-colors leading-snug">
-                        {lang === 'ar' ? faq.qAr : faq.qEn}
+                      <span className="font-semibold text-sm sm:text-base text-abc-charcoal group-hover:text-abc-green-deep transition-colors leading-snug">
+                        {faq.q}
                       </span>
                       <ChevronDown
-                        className={`w-4 h-4 text-academy-subtle shrink-0 transition-transform duration-300 ${
-                          isOpen ? 'rotate-180 text-academy-emerald' : ''
+                        className={`w-4 h-4 text-abc-muted shrink-0 transition-transform duration-300 ${
+                          isOpen ? 'rotate-180 text-abc-green-deep' : ''
                         }`}
                       />
                     </button>
@@ -1585,11 +1270,11 @@ export function PublicLandingPage({
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: 'auto', opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.3, ease: DHAD_EASE }}
+                          transition={{ duration: 0.25, ease: DHAD_EASE }}
                           className="overflow-hidden"
                         >
-                          <p className="pt-3 text-sm text-academy-muted leading-relaxed pe-6">
-                            {lang === 'ar' ? faq.aAr : faq.aEn}
+                          <p className="pt-3 text-sm text-abc-muted leading-relaxed pe-6">
+                            {faq.a}
                           </p>
                         </motion.div>
                       )}
@@ -1598,121 +1283,52 @@ export function PublicLandingPage({
                 );
               })}
             </div>
-          </EditorialReveal>
-        </section>
 
-        {/* Dramatic Architectural Closing Invitation */}
-        <section className="px-4 sm:px-6 lg:px-8 pb-24">
-          <EditorialReveal>
-            <div className="relative max-w-7xl mx-auto rounded-[32px] overflow-hidden shadow-[0_24px_60px_rgba(20,36,58,0.16)] bg-gradient-to-br from-[#14243A] via-[#123D49] to-[#138572] text-white gaa-geo-pattern-dark">
-              <div className="relative px-8 py-14 sm:px-14 sm:py-16 lg:px-16 lg:py-20 flex flex-col lg:flex-row lg:items-center justify-between gap-10">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-7 max-w-2xl">
-                  <DhadMascot
-                    size="xl"
-                    variant="celebrate"
-                    framed
-                    floating
-                    className="mx-auto sm:mx-0"
-                  />
-                  <div className="space-y-3 text-center sm:text-start">
-                    <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold leading-snug">
-                      {lang === 'ar'
-                        ? 'هل أنتم مستعدون لمغامرة ممتعة في لغة الضاد؟'
-                        : 'Begin your effortless Arabic journey with Dhad.'}
-                    </h2>
-                    <p className="text-sm sm:text-base text-white/80 leading-relaxed">
-                      {lang === 'ar'
-                        ? 'جرّب اختبار تحديد المستوى القصير لتكتشف نقطة البداية الأنسب لك أو لطفلك.'
-                        : 'Take our friendly diagnostic placement test to discover the ideal starting level for you or your child.'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center lg:justify-end gap-3.5 shrink-0">
-                  <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                    <Button
-                      size="lg"
-                      onClick={onStartPlacement}
-                      className="group bg-[#E5A024] hover:bg-[#D5911B] text-academy-navy font-bold rounded-full px-8 shadow-[0_12px_28px_rgba(229,160,36,0.3)]"
-                    >
-                      <span>{t.startPlacement}</span>
-                      <ArrowRight
-                        className={`w-4 h-4 transition-transform duration-200 ${
-                          lang === 'ar'
-                            ? 'rotate-180 group-hover:-translate-x-1'
-                            : 'group-hover:translate-x-1'
-                        }`}
-                      />
-                    </Button>
-                  </motion.div>
-
-                  {!isAuthenticated ? (
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      onClick={triggerSignUp}
-                      className="bg-transparent text-white border-white/35 hover:bg-white/10 hover:text-white hover:border-white/60 rounded-full px-7"
-                    >
-                      {lang === 'ar' ? 'إنشاء حساب مجاني' : 'Create Account'}
-                    </Button>
-                  ) : isAdmin && onOpenAdmin ? (
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      onClick={onOpenAdmin}
-                      className="bg-transparent text-white border-white/35 hover:bg-white/10 hover:text-white hover:border-white/60 rounded-full px-7"
-                    >
-                      <ShieldCheck className="w-4 h-4 shrink-0" />
-                      <span>{lang === 'ar' ? 'لوحة التحكم' : 'Admin Console'}</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      onClick={onOpenPortal}
-                      className="bg-transparent text-white border-white/35 hover:bg-white/10 hover:text-white hover:border-white/60 rounded-full px-7"
-                    >
-                      {t.openPortal}
-                    </Button>
-                  )}
-                </div>
-              </div>
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setVerifyModalOpen(true)}
+                className="text-sm font-semibold text-abc-green-deep hover:text-abc-green-dark underline underline-offset-4 cursor-pointer"
+              >
+                {isAr ? 'التحقق من شهادة صادرة من الأكاديمية' : 'Verify an issued certificate'}
+              </button>
             </div>
-          </EditorialReveal>
+          </div>
         </section>
 
-        {/* Quiet Multi-Column Academic Footer */}
-        <footer className="bg-academy-surface border-t border-academy-border">
+        {/* 8. Calm Botanical Sage Footer */}
+        <footer className="bg-abc-footer text-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
             <div className="grid sm:grid-cols-2 lg:grid-cols-12 gap-10">
               <div className="lg:col-span-5 space-y-3.5">
-                <div className="flex items-center gap-2.5 text-academy-navy">
+                <div className="flex items-center gap-2.5">
                   <AcademyLogoMark size={30} />
-                  <span className="font-display-editorial text-xl font-bold">{t.brandName}</span>
+                  <span className="font-display-editorial text-xl font-bold text-white">
+                    {t.brandName}
+                  </span>
                 </div>
-                <p className="text-xs sm:text-sm text-academy-muted leading-relaxed max-w-sm">
-                  {lang === 'ar'
-                    ? 'منصة تعليمية متكاملة لتعلّم اللغة العربية الفصحى الحديثة بكل سهولة للأطفال والبالغين وفق مستويات CEFR.'
-                    : 'An integrated online academy making Modern Standard Arabic effortless for children and adults worldwide along CEFR-aligned pathways.'}
+                <p className="text-xs sm:text-sm text-white/85 leading-relaxed max-w-sm">
+                  {isAr
+                    ? 'أكاديمية ضَاد لتعليم اللغة العربية الفصحى لجميع الأعمار عبر حصص فردية مباشرة ومناهج واضحة.'
+                    : 'Dhad Academy brings Modern Standard Arabic to life for children and adults through live 1:1 lessons.'}
                 </p>
                 <a
                   href="mailto:abumahdi.harazi@gmail.com"
-                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-academy-navy hover:text-academy-emerald transition-colors"
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-white hover:text-abc-gold-bright transition-colors"
                 >
-                  <Mail className="w-4 h-4 shrink-0 text-academy-emerald" />
+                  <Mail className="w-4 h-4 shrink-0 text-abc-gold-bright" />
                   <span dir="ltr">abumahdi.harazi@gmail.com</span>
                 </a>
-                <p className="text-xs text-academy-subtle">{t.sandboxNotice}</p>
               </div>
 
               <div className="lg:col-span-2 space-y-3">
-                <div className="text-xs font-semibold text-academy-navy">
-                  {lang === 'ar' ? 'الأكاديمية' : 'Academy'}
+                <div className="text-xs font-semibold text-abc-gold-bright">
+                  {isAr ? 'الأكاديمية' : 'Academy'}
                 </div>
-                <ul className="space-y-2.5 text-xs text-academy-subtle">
+                <ul className="space-y-2.5 text-xs sm:text-sm text-white/85">
                   {navLinks.map((link) => (
                     <li key={link.href}>
-                      <a href={link.href} className="hover:text-academy-navy transition-colors">
+                      <a href={link.href} className="hover:text-white transition-colors">
                         {link.label}
                       </a>
                     </li>
@@ -1721,15 +1337,15 @@ export function PublicLandingPage({
               </div>
 
               <div className="lg:col-span-3 space-y-3">
-                <div className="text-xs font-semibold text-academy-navy">
-                  {lang === 'ar' ? 'السياسات والأمان' : 'Policies & Safety'}
+                <div className="text-xs font-semibold text-abc-gold-bright">
+                  {isAr ? 'السياسات والتحقق' : 'Policies & Trust'}
                 </div>
-                <ul className="space-y-2.5 text-xs text-academy-subtle">
+                <ul className="space-y-2.5 text-xs sm:text-sm text-white/85">
                   <li>
                     <button
                       type="button"
                       onClick={() => setPolicyModal('privacy')}
-                      className="hover:text-academy-navy transition-colors cursor-pointer"
+                      className="hover:text-white transition-colors cursor-pointer"
                     >
                       {t.footerPrivacy}
                     </button>
@@ -1738,7 +1354,7 @@ export function PublicLandingPage({
                     <button
                       type="button"
                       onClick={() => setPolicyModal('safety')}
-                      className="hover:text-academy-navy transition-colors cursor-pointer"
+                      className="hover:text-white transition-colors cursor-pointer"
                     >
                       {t.footerChildSafety}
                     </button>
@@ -1747,22 +1363,31 @@ export function PublicLandingPage({
                     <button
                       type="button"
                       onClick={() => setPolicyModal('terms')}
-                      className="hover:text-academy-navy transition-colors cursor-pointer"
+                      className="hover:text-white transition-colors cursor-pointer"
                     >
                       {t.footerTerms}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setVerifyModalOpen(true)}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {t.navVerify}
                     </button>
                   </li>
                 </ul>
               </div>
 
               <div className="lg:col-span-2 space-y-3">
-                <div className="text-xs font-semibold text-academy-navy">
-                  {lang === 'ar' ? 'اللغة' : 'Language'}
+                <div className="text-xs font-semibold text-abc-gold-bright">
+                  {isAr ? 'اللغة' : 'Language'}
                 </div>
                 <div className="flex flex-col items-start gap-2.5">
-                  <LanguageToggle />
+                  <LanguageToggle className="!bg-white/15 !border-white/30 !text-white hover:!bg-white/25" />
                   <PWAInstallButton variant="footer" />
-                  <div className="flex items-center gap-1.5 text-xs text-academy-subtle">
+                  <div className="flex items-center gap-1.5 text-xs text-white/80">
                     <Globe2 className="w-3.5 h-3.5 shrink-0" />
                     <span>English / العربية</span>
                   </div>
@@ -1770,16 +1395,16 @@ export function PublicLandingPage({
               </div>
             </div>
 
-            <div className="pt-6 border-t border-academy-border flex flex-wrap items-center justify-between gap-3 text-xs text-academy-subtle">
+            <div className="pt-6 border-t border-white/20 flex flex-wrap items-center justify-between gap-3 text-xs text-white/80">
               <span>{t.footerRights}</span>
               <div className="flex items-center gap-4">
                 <button
                   type="button"
                   onClick={scrollToTop}
-                  className="inline-flex items-center gap-1.5 font-medium text-academy-navy hover:text-academy-emerald transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-medium text-white hover:text-abc-gold-bright transition-colors cursor-pointer"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'العودة للأعلى' : 'Back to top'}</span>
+                  <span>{isAr ? 'العودة للأعلى' : 'Back to top'}</span>
                 </button>
                 <span className="font-mono tabular-nums">© {new Date().getFullYear()}</span>
               </div>
@@ -1799,96 +1424,46 @@ export function PublicLandingPage({
               : t.footerTerms
           }
         >
-          <div className="space-y-3 text-sm text-academy-muted leading-relaxed">
+          <div className="space-y-3 text-sm text-abc-muted leading-relaxed">
             {policyModal === 'privacy' && (
               <p>
-                Account email addresses and learning profiles are strictly isolated in database
-                security rules so only the account owner or an authorized administrator can view them.
-                Public directories expose zero personal emails or phone numbers.
+                {isAr
+                  ? 'يتم عزل عناوين البريد الإلكتروني وبيانات الحسابات ضمن قواعد أمان قاعدة البيانات بحيث لا يطلع عليها سوى صاحب الحساب أو الإدارة المخولة.'
+                  : 'Account email addresses and learning profiles are strictly isolated in database security rules so only the account owner or an authorized administrator can view them.'}
               </p>
             )}
             {policyModal === 'safety' && (
               <p>
-                Child learner profiles require a linked parent account with explicit consent status.
-                Financial checkout, order history, and account role controls are completely hidden
-                inside the child learning workspace.
+                {isAr
+                  ? 'ترتبط ملفات الأطفال بحساب ولي الأمر بموافقة صريحة، وتُخفى كافة خيارات الدفع والفواتير تماماً عن واجهة الطفل.'
+                  : 'Child learner profiles require a linked parent account with explicit consent status. Financial checkout, order history, and account role controls are completely hidden inside the child workspace.'}
               </p>
             )}
             {policyModal === 'terms' && (
               <p>
-                Course access is issued through explicit Entitlements tied to a verified order. While
-                running in Sandbox Mode, purchases confirm immediately without processing real credit
-                cards or live external transactions.
+                {isAr
+                  ? 'يتم منح الوصول للدورات عبر صلاحيات رسمية مرتبطة بالطلبات المؤكدة لضمان وضوح الاشتراكات وسهولة الإدارة.'
+                  : 'Course access is issued through explicit entitlements tied to verified orders for transparent enrollment and billing management.'}
               </p>
             )}
           </div>
         </Modal>
 
+        {verifyModal}
         {previewModal}
 
-        {/* Smart Mobile Floating CTA Dock */}
-        <AnimatePresence>
-          {showMobileDock && !mobileMenuOpen && !previewLesson && !policyModal && (
-            <motion.div
-              initial={{ y: 84, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 84, opacity: 0 }}
-              transition={{ duration: 0.28, ease: DHAD_EASE }}
-              className="fixed bottom-3 inset-x-3 z-40 lg:hidden pb-[env(safe-area-inset-bottom)] pointer-events-none"
-            >
-              <div className="pointer-events-auto max-w-md mx-auto rounded-[20px] bg-academy-navy/95 backdrop-blur-md border border-white/15 shadow-[0_18px_40px_rgba(20,36,58,0.3)] p-2.5 flex items-center justify-between gap-2 text-white">
-                <button
-                  type="button"
-                  onClick={onStartPlacement}
-                  className="flex-1 min-h-[42px] rounded-[14px] px-3 text-xs font-semibold text-white/90 hover:bg-white/10 transition-colors cursor-pointer truncate"
-                >
-                  {t.startPlacement}
-                </button>
-                <button
-                  type="button"
-                  onClick={
-                    isAuthenticated
-                      ? isAdmin && onOpenAdmin
-                        ? onOpenAdmin
-                        : onOpenPortal
-                      : triggerSignUp
-                  }
-                  className="shrink-0 min-h-[42px] rounded-[14px] bg-academy-emerald hover:bg-academy-emerald-deep text-white px-4 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <span>
-                    {isAuthenticated
-                      ? isAdmin && onOpenAdmin
-                        ? lang === 'ar'
-                          ? 'الإدارة'
-                          : 'Admin'
-                        : t.openPortal
-                      : lang === 'ar'
-                      ? 'ابدأ مجاناً'
-                      : 'Start Free'}
-                  </span>
-                  <ArrowRight className={`w-3.5 h-3.5 ${lang === 'ar' ? 'rotate-180' : ''}`} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
         {/* Floating Back-to-Top Button */}
         <AnimatePresence>
-          {showScrollTop && !mobileMenuOpen && !previewLesson && !policyModal && (
+          {showScrollTop && !mobileMenuOpen && !previewLesson && !policyModal && !verifyModalOpen && (
             <motion.button
               type="button"
               onClick={scrollToTop}
               initial={{ opacity: 0, scale: 0.85, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.85, y: 12 }}
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.94 }}
-              transition={{ duration: 0.22, ease: DHAD_EASE }}
-              aria-label={lang === 'ar' ? 'العودة إلى أعلى الصفحة' : 'Back to top'}
-              title={lang === 'ar' ? 'العودة للأعلى' : 'Back to top'}
-              className={`fixed end-4 lg:end-7 z-40 w-11 h-11 rounded-full bg-academy-surface/95 backdrop-blur-md border border-academy-border text-academy-navy hover:bg-academy-navy hover:text-white hover:border-academy-navy shadow-[0_12px_28px_rgba(20,36,58,0.16)] flex items-center justify-center transition-[bottom,background-color,color,border-color] duration-200 cursor-pointer ${
-                showMobileDock ? 'bottom-20 lg:bottom-7' : 'bottom-6 lg:bottom-7'
-              }`}
+              transition={{ duration: 0.2, ease: DHAD_EASE }}
+              aria-label={isAr ? 'العودة إلى أعلى الصفحة' : 'Back to top'}
+              className="fixed bottom-6 end-5 lg:end-7 z-40 w-11 h-11 rounded-full bg-abc-green-deep hover:bg-abc-green-dark text-white shadow-[0_12px_28px_rgba(44,80,38,0.28)] flex items-center justify-center transition-colors cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
             </motion.button>

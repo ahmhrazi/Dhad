@@ -96,18 +96,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void testConnection();
+    let checkedConnection = false;
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (!nextUser) {
         setAccount(null);
         setAuthReady(true);
+        if (!checkedConnection) {
+          checkedConnection = true;
+          void testConnection();
+        }
         return;
       }
       try {
         await loadOrCreateAccount(nextUser);
+        checkedConnection = true;
       } catch (err) {
         console.error('Failed to hydrate user account:', err);
+        if (!checkedConnection) {
+          checkedConnection = true;
+          void testConnection();
+        }
       } finally {
         setAuthReady(true);
       }

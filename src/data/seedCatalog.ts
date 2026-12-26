@@ -25,10 +25,18 @@ import previewGreetingsImg from '@/src/assets/images/lesson_preview_greetings_17
 import previewReadingImg from '@/src/assets/images/lesson_preview_reading_1797883014674.jpg';
 import previewKidsImg from '@/src/assets/images/lesson_preview_kids_letters_1797883015449.jpg';
 import studyBannerImg from '@/src/assets/images/student_study_banner_1797883016451.jpg';
+import heroSanaaHeritageImg from '@/src/assets/images/hero_sanaa_heritage_1798309251778.jpg';
+import arabicKidsLearningImg from '@/src/assets/images/arabic_kids_learning_1798309252215.jpg';
+import arabicCultureCalligraphyImg from '@/src/assets/images/arabic_culture_calligraphy_1798309254963.jpg';
+import arabicLiveTutoringImg from '@/src/assets/images/arabic_live_tutoring_1798309253279.jpg';
 
 export const ACADEMY_IMAGES = {
   hero: fennecHeroScene,
+  heroSanaa: heroSanaaHeritageImg,
   kids: fennecKidsLearning,
+  kidsStudyPhoto: arabicKidsLearningImg,
+  cultureCalligraphy: arabicCultureCalligraphyImg,
+  liveTutoringPhoto: arabicLiveTutoringImg,
   celebrate: fennecCelebrate,
   atelier: dhadEditorialAtelier,
   heritageArch: dhadHeritageArch,
