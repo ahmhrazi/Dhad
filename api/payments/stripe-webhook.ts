@@ -2,8 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   getStripeWebhookSecret,
   verifyStripeWebhookSignature,
-} from '../../server/paymentGateway';
-import { getHeader, readRawBody, sendJson } from '../_auth';
+} from '../../server/paymentGateway.js';
+import { getHeader, readRawBody, sendJson } from '../_auth.js';
 
 export const config = {
   api: {

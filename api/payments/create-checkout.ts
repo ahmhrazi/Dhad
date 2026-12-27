@@ -4,8 +4,8 @@ import {
   computeAuthoritativePricing,
   createStripeCheckoutSession,
   resolveSafeAppOrigin,
-} from '../../server/paymentGateway';
-import { readJsonBody, resolveRequestOrigin, sendJson, verifyCaller } from '../_auth';
+} from '../../server/paymentGateway.js';
+import { readJsonBody, resolveRequestOrigin, sendJson, verifyCaller } from '../_auth.js';
 
 const createCheckoutSchema = z.object({
   orderId: z.string().regex(/^[a-zA-Z0-9_-]{4,128}$/),

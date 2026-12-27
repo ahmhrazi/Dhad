@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
-import { getHeader, readJsonBody, sendJson } from './_auth';
+import { getHeader, readJsonBody, sendJson } from './_auth.js';
 
 const ttsSchema = z.object({
   text: z.string().trim().min(1).max(600),

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { renderEmailTemplate } from '../../server/emailTemplates';
-import { resolveSafeAppOrigin } from '../../server/paymentGateway';
+import { renderEmailTemplate } from '../../server/emailTemplates.js';
+import { resolveSafeAppOrigin } from '../../server/paymentGateway.js';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   getEmailConfig,
@@ -10,7 +10,7 @@ import {
   resolveRequestOrigin,
   sendJson,
   verifyCaller,
-} from '../_auth';
+} from '../_auth.js';
 
 const sendEmailSchema = z.object({
   template: z.enum([

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { getPaymentGatewayStatus } from '../../server/paymentGateway';
-import { sendJson, verifyCaller } from '../_auth';
+import { getPaymentGatewayStatus } from '../../server/paymentGateway.js';
+import { sendJson, verifyCaller } from '../_auth.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method !== 'GET') {

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { verifyStripeCheckoutSession } from '../../server/paymentGateway';
-import { readJsonBody, sendJson, verifyCaller } from '../_auth';
+import { verifyStripeCheckoutSession } from '../../server/paymentGateway.js';
+import { readJsonBody, sendJson, verifyCaller } from '../_auth.js';
 
 const verifySessionSchema = z.object({
   orderId: z.string().regex(/^[a-zA-Z0-9_-]{4,128}$/),
