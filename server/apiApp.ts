@@ -24,8 +24,8 @@ const __dirname = path.dirname(__filename);
 const BOOTSTRAPPED_ADMIN_EMAIL = 'abumahdi.harazi@gmail.com';
 const DEFAULT_FROM_ADDRESS = 'Dhad Academy <onboarding@resend.dev>';
 
-function loadFirebaseProjectId(): string | null {
-  const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
+function loadFirebaseProjectId(overrideProjectId?: string): string | null {
+  const envProjectId = (process.env.FIREBASE_PROJECT_ID || overrideProjectId || '').trim();
   if (
     envProjectId &&
     envProjectId !== 'remixed-project-id' &&
@@ -57,12 +57,15 @@ function loadFirebaseProjectId(): string | null {
   return null;
 }
 
-const projectId = loadFirebaseProjectId();
-const firebaseApp = projectId
-  ? getApps().length > 0
-    ? getApp()
-    : initializeApp({ projectId })
-  : null;
+let cachedFirebaseApp: ReturnType<typeof initializeApp> | null = null;
+
+function getFirebaseApp(overrideProjectId?: string): ReturnType<typeof initializeApp> | null {
+  if (cachedFirebaseApp) return cachedFirebaseApp;
+  const projectId = loadFirebaseProjectId(overrideProjectId);
+  if (!projectId) return null;
+  cachedFirebaseApp = getApps().length > 0 ? getApp() : initializeApp({ projectId });
+  return cachedFirebaseApp;
+}
 
 const sendEmailSchema = z.object({
   template: z.enum([
@@ -177,7 +180,11 @@ function isRateLimited(uid: string): boolean {
   return false;
 }
 
-async function verifyCaller(req: express.Request): Promise<DecodedIdToken | null> {
+async function verifyCaller(
+  req: express.Request,
+  overrideProjectId?: string
+): Promise<DecodedIdToken | null> {
+  const firebaseApp = getFirebaseApp(overrideProjectId);
   if (!firebaseApp) return null;
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
@@ -204,10 +211,12 @@ function isBootstrappedAdmin(decoded: DecodedIdToken): boolean {
   );
 }
 
-export function createApiApp(): express.Express {
+export function createApiApp(options?: { projectId?: string }): express.Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  const verify = (req: express.Request) => verifyCaller(req, options?.projectId);
+  getFirebaseApp(options?.projectId);
 
   // Raw body parser strictly for Stripe webhook HMAC signature verification
   app.post(
@@ -344,7 +353,7 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/payments/status', async (req, res) => {
-    const decoded = await verifyCaller(req);
+    const decoded = await verify(req);
     if (!decoded) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
@@ -353,7 +362,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/payments/create-checkout', async (req, res) => {
-    const decoded = await verifyCaller(req);
+    const decoded = await verify(req);
     if (!decoded || !decoded.email) {
       res.status(401).json({ error: 'Verified sign-in required.' });
       return;
@@ -431,7 +440,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/payments/verify-session', async (req, res) => {
-    const decoded = await verifyCaller(req);
+    const decoded = await verify(req);
     if (!decoded) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
@@ -450,7 +459,7 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/email/status', async (req, res) => {
-    const decoded = await verifyCaller(req);
+    const decoded = await verify(req);
     if (!decoded) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
@@ -469,7 +478,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/email/send', async (req, res) => {
-    const decoded = await verifyCaller(req);
+    const decoded = await verify(req);
     if (!decoded || !decoded.email) {
       res.status(401).json({ error: 'Verified sign-in required.' });
       return;

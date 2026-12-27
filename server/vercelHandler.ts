@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
 import { createApiApp } from './apiApp.ts';
 
-const app = createApiApp();
+const app = createApiApp({ projectId: firebaseConfig.projectId });
 
 export default function handler(req: IncomingMessage, res: ServerResponse): void {
   const rawUrl = req.url || '/';
