@@ -258,6 +258,7 @@ export function AdminPortal({
 
   // Email delivery status (bootstrapped admin only)
   const [emailStatus, setEmailStatus] = useState<EmailStatusResult | null>(null);
+  const [emailStatusError, setEmailStatusError] = useState(false);
   const [checkingEmailStatus, setCheckingEmailStatus] = useState(false);
   const [testingEmail, setTestingEmail] = useState(false);
 
@@ -276,10 +277,13 @@ export function AdminPortal({
       ]);
       if (mountedRef.current) {
         setEmailStatus(status);
+        setEmailStatusError(false);
         if (payStatus) setPaymentStatus(payStatus);
       }
     } catch {
-      // leave previous status if backend endpoint is temporarily unavailable
+      if (mountedRef.current) {
+        setEmailStatusError(true);
+      }
     } finally {
       if (mountedRef.current) setCheckingEmailStatus(false);
     }
@@ -1858,12 +1862,16 @@ export function AdminPortal({
                         </div>
                         <div className="flex items-center gap-2">
                           <StatusText
-                            tone={emailStatus?.configured ? 'success' : 'warning'}
+                            tone={emailStatus?.configured ? 'success' : emailStatusError && !emailStatus ? 'error' : 'warning'}
                             label={
                               emailStatus?.configured
                                 ? lang === 'ar'
                                   ? 'مفعّل'
                                   : 'Active'
+                                : emailStatusError && !emailStatus
+                                ? lang === 'ar'
+                                  ? 'تعذر الاتصال'
+                                  : 'Unavailable'
                                 : lang === 'ar'
                                 ? 'بانتظار المفتاح'
                                 : 'Setup needed'
@@ -1887,6 +1895,10 @@ export function AdminPortal({
                           ? lang === 'ar'
                             ? `المرسل الحالي: ${emailStatus.fromAddress}`
                             : `Sender: ${emailStatus.fromAddress}`
+                          : emailStatusError && !emailStatus
+                          ? lang === 'ar'
+                            ? 'تعذر الوصول إلى نقطة خدمة البريد (/api/email/status) على الخادم. تأكد من إعادة نشر الموقع بعد التحديث.'
+                            : 'Could not reach /api/email/status on the server. Redeploy the site after updating.'
                           : lang === 'ar'
                           ? 'أضف RESEND_API_KEY في الإعدادات لتفعيل إرسال رسائل الترحيب وتأكيد الحجوزات والفواتير تلقائياً.'
                           : 'Add RESEND_API_KEY in Secrets to enable welcome, booking, and receipt emails.'}

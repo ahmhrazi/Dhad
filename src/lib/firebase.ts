@@ -7,7 +7,9 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  enableNetwork,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   setLogLevel,
@@ -23,15 +25,29 @@ const app = initializeApp(firebaseConfig);
 // Reduce SDK internal transient retry noise in browser console while preserving error visibility
 setLogLevel('error');
 
+const hasIndexedDb =
+  typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
+
 export const db = initializeFirestore(
   app,
   {
-    experimentalForceLongPolling: true,
-    experimentalLongPollingOptions: { timeoutSeconds: 20 },
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    experimentalAutoDetectLongPolling: true,
+    experimentalLongPollingOptions: { timeoutSeconds: 10 },
+    localCache: hasIndexedDb
+      ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+      : memoryLocalCache(),
   },
   firebaseConfig.firestoreDatabaseId
 );
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    void enableNetwork(db).catch(() => {
+      // Non-fatal: Firestore will retry automatically
+    });
+  });
+}
+
 export const auth = getAuth(app);
 
 const googleProvider = new GoogleAuthProvider();
@@ -133,23 +149,41 @@ export function parseFirestoreErrorMessage(raw: string): string {
   return raw;
 }
 
+let pendingConnectionCheck: Promise<boolean> | null = null;
+
 export async function testConnection(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+  if (pendingConnectionCheck) {
+    return pendingConnectionCheck;
+  }
+
   const q = query(collection(db, 'programs'), limit(1));
-  try {
-    await getDocsFromServer(q);
-    return true;
-  } catch {
+  pendingConnectionCheck = (async () => {
     try {
-      await new Promise<void>((resolve) => setTimeout(resolve, 1200));
       await getDocsFromServer(q);
       return true;
-    } catch (err) {
-      if (err instanceof Error && (err.message.includes('offline') || err.message.includes('unavailable'))) {
-        console.warn('Firestore connection check failed:', err.message);
+    } catch {
+      try {
+        await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          return false;
+        }
+        await getDocsFromServer(q);
+        return true;
+      } catch (err) {
+        if (err instanceof Error && (err.message.includes('offline') || err.message.includes('unavailable'))) {
+          console.warn('Firestore connection check failed:', err.message);
+        }
+        return false;
       }
-      return false;
+    } finally {
+      pendingConnectionCheck = null;
     }
-  }
+  })();
+
+  return pendingConnectionCheck;
 }
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'abumahdi.harazi@gmail.com';

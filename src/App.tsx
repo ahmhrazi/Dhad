@@ -83,6 +83,15 @@ function AcademyAppShell() {
   }, [authReady, loadCatalog]);
 
   useEffect(() => {
+    if (!authReady || typeof window === 'undefined') return;
+    const handleOnline = () => {
+      void loadCatalog();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [authReady, loadCatalog]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [view]);
 
