@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { motion, useInView, useScroll, useSpring, useTransform } from 'framer-motion';
 
 export const DHAD_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -52,7 +52,11 @@ export function Reveal({ children, delayMs = 0, className = '' }: RevealProps) {
 /**
  * Ultra-fine reading progress rail attached to the bottom of the sticky header.
  */
-export function ScrollProgressRail() {
+export function ScrollProgressRail({
+  className = 'bg-gradient-to-r from-academy-emerald via-academy-gold to-academy-emerald-light',
+}: {
+  className?: string;
+}) {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 180,
@@ -64,7 +68,7 @@ export function ScrollProgressRail() {
     <motion.div
       aria-hidden="true"
       style={{ scaleX }}
-      className="h-[2px] w-full origin-left rtl:origin-right bg-gradient-to-r from-academy-emerald via-academy-gold to-academy-emerald-light pointer-events-none"
+      className={`h-[2.5px] w-full origin-left rtl:origin-right pointer-events-none ${className}`}
     />
   );
 }
@@ -135,15 +139,110 @@ export function ParallaxFrame({
 }
 
 /**
+ * Smooth number counter that rolls up once when scrolled into view.
+ */
+export function AnimatedNumber({
+  value,
+  decimals = 0,
+  prefix = '',
+  suffix = '',
+  durationMs = 950,
+  className = '',
+}: {
+  value: number;
+  decimals?: number;
+  prefix?: string;
+  suffix?: string;
+  durationMs?: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: 'some' });
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    if (!inView) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setDisplay(value);
+      return;
+    }
+
+    let raf = 0;
+    const start = performance.now();
+    const from = Math.max(0, value * 0.45);
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const t = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(from + (value - from) * eased);
+      if (t < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        setDisplay(value);
+      }
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, value, durationMs]);
+
+  return (
+    <span ref={ref} className={`tabular-nums ${className}`}>
+      {prefix}
+      {display.toFixed(decimals)}
+      {suffix}
+    </span>
+  );
+}
+
+/**
+ * Pointer-tracking spotlight container (pure CSS vars, zero React re-renders).
+ */
+export function SpotlightCard({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
+  return (
+    <div
+      ref={cardRef}
+      onMouseMove={handleMouseMove}
+      className={`abc-spotlight-card ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * Seamless calligraphic ticker showcasing core Arabic pillars and skills.
  * Pauses gently on pointer hover and honors reduced-motion preferences.
  */
 export function KineticMarquee({
   items,
   className = '',
+  textClassName = 'text-white/95',
+  secondaryClassName = 'text-academy-gold/85',
+  diamondClassName = 'bg-academy-gold/55',
 }: {
   items: { primary: string; secondary?: string }[];
   className?: string;
+  textClassName?: string;
+  secondaryClassName?: string;
+  diamondClassName?: string;
 }) {
   const doubled = [...items, ...items, ...items, ...items];
   return (
@@ -153,18 +252,18 @@ export function KineticMarquee({
     >
       <div className="dhad-marquee-track items-center gap-10 sm:gap-14 pe-10 sm:pe-14">
         {doubled.map((item, idx) => (
-          <div key={idx} className="inline-flex items-center gap-5 shrink-0">
-            <span className="font-arabic-display text-2xl sm:text-3xl text-white/95 tracking-normal">
+          <div key={idx} className="inline-flex items-center gap-4 sm:gap-5 shrink-0">
+            <span className={`font-arabic-display text-2xl sm:text-3xl tracking-normal ${textClassName}`}>
               {item.primary}
             </span>
             {item.secondary && (
-              <span className="text-xs font-mono uppercase tracking-[0.18em] text-academy-gold/85">
+              <span className={`text-[11px] font-mono uppercase tracking-[0.18em] ${secondaryClassName}`}>
                 {item.secondary}
               </span>
             )}
             <span
               aria-hidden="true"
-              className="w-1.5 h-1.5 rotate-45 bg-academy-gold/55 shrink-0 ms-5 sm:ms-7"
+              className={`w-1.5 h-1.5 rotate-45 shrink-0 ms-5 sm:ms-7 ${diamondClassName}`}
             />
           </div>
         ))}

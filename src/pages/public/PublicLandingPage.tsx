@@ -5,6 +5,7 @@ import {
   motion,
   useMotionValueEvent,
   useScroll,
+  useSpring,
   useTransform,
 } from 'framer-motion';
 import {
@@ -53,7 +54,15 @@ import {
   Modal,
 } from '@/src/components/ui/AcademyUI';
 import { Alert, Drawer, Input } from '@/src/components/ui/FormPrimitives';
-import { DHAD_EASE, EditorialReveal } from '@/src/components/ui/MotionPrimitives';
+import {
+  AnimatedNumber,
+  DHAD_EASE,
+  EditorialReveal,
+  KineticMarquee,
+  ParallaxFrame,
+  ScrollProgressRail,
+  SpotlightCard,
+} from '@/src/components/ui/MotionPrimitives';
 import { ProgramDetailsView } from '@/src/components/public/ProgramDetailsView';
 import { PWAInstallButton } from '@/src/components/ui/PWAComponents';
 
@@ -168,6 +177,8 @@ export function PublicLandingPage({
     },
   ];
 
+  const [activeNavHref, setActiveNavHref] = useState('#top');
+
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return;
@@ -178,13 +189,65 @@ export function PublicLandingPage({
     return () => window.clearInterval(timer);
   }, []);
 
+  // Scroll-spy for sliding active nav underline
+  useEffect(() => {
+    const ids = ['top', 'pricing', 'classes', 'benefits', 'faq'];
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target?.id) {
+          setActiveNavHref(`#${visible[0].target.id}`);
+        }
+      },
+      { rootMargin: '-30% 0px -50% 0px', threshold: [0.1, 0.35, 0.6] }
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
   const heroRef = useRef<HTMLElement | null>(null);
-  const { scrollY } = useScroll();
+  const benefitsRef = useRef<HTMLElement | null>(null);
+  const journeyRef = useRef<HTMLElement | null>(null);
+
+  const { scrollY, scrollYProgress } = useScroll();
+  const smoothPageProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+  const ringCircumference = 2 * Math.PI * 19;
+  const ringDashOffset = useTransform(smoothPageProgress, [0, 1], [ringCircumference, 0]);
+
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  const heroBgY = useTransform(heroScroll, [0, 1], [0, 64]);
+  const heroBgY = useTransform(heroScroll, [0, 1], [0, 88]);
+  const heroContentY = useTransform(heroScroll, [0, 1], [0, -52]);
+  const heroContentOpacity = useTransform(heroScroll, [0, 0.72], [1, 0]);
+
+  const { scrollYProgress: benefitsScroll } = useScroll({
+    target: benefitsRef,
+    offset: ['start end', 'end start'],
+  });
+  const galleryFirstY = useTransform(benefitsScroll, [0, 1], [28, -28]);
+  const gallerySecondY = useTransform(benefitsScroll, [0, 1], [-22, 26]);
+
+  const { scrollYProgress: journeyScroll } = useScroll({
+    target: journeyRef,
+    offset: ['start 0.8', 'end 0.55'],
+  });
+  const journeyLineScale = useSpring(journeyScroll, {
+    stiffness: 160,
+    damping: 28,
+    restDelta: 0.001,
+  });
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
     const scrolled = latest > 56;
@@ -249,10 +312,19 @@ export function PublicLandingPage({
 
   const navLinks = [
     { href: '#top', label: isAr ? 'الرئيسية' : 'Home' },
+    { href: '#pricing', label: isAr ? 'الباقة' : 'Pricing' },
     { href: '#classes', label: isAr ? 'المستويات' : 'Classes' },
     { href: '#benefits', label: isAr ? 'المزايا' : 'Benefits' },
-    { href: '#pricing', label: isAr ? 'الباقة' : 'Pricing' },
     { href: '#faq', label: isAr ? 'الأسئلة' : 'FAQ' },
+  ];
+
+  const skillMarqueeItems = [
+    { primary: 'الفَصَاحَةُ', secondary: 'ELOQUENCE' },
+    { primary: 'القُرْآنُ الكَرِيمُ', secondary: 'QURAN' },
+    { primary: 'القِرَاءَةُ', secondary: 'READING' },
+    { primary: 'الحِوَارُ', secondary: 'DIALOGUE' },
+    { primary: 'الخَطُّ العَرَبِيُّ', secondary: 'CALLIGRAPHY' },
+    { primary: 'الإِتْقَانُ', secondary: 'MASTERY' },
   ];
 
   const valuePillars = [
@@ -643,24 +715,40 @@ export function PublicLandingPage({
               </span>
             </a>
 
-            {/* Zone 2: Clean Single-Line Nav Links */}
+            {/* Zone 2: Clean Single-Line Nav Links with Sliding Active Indicator */}
             <nav
               aria-label="Primary navigation"
               className="hidden lg:flex items-center gap-8 text-sm font-medium"
             >
-              {navLinks.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  className={`whitespace-nowrap shrink-0 transition-colors border-b-2 border-transparent py-1 ${
-                    headerScrolled
-                      ? 'text-abc-charcoal/85 hover:text-abc-green-deep hover:border-abc-sage'
-                      : 'text-white/90 hover:text-white hover:border-abc-gold'
-                  }`}
-                >
-                  {link.label}
-                </a>
-              ))}
+              {navLinks.map((link) => {
+                const isActive = activeNavHref === link.href;
+                return (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    className={`relative whitespace-nowrap shrink-0 transition-colors py-1.5 ${
+                      headerScrolled
+                        ? isActive
+                          ? 'text-abc-green-deep'
+                          : 'text-abc-charcoal/80 hover:text-abc-green-deep'
+                        : isActive
+                        ? 'text-white'
+                        : 'text-white/85 hover:text-white'
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="abc-nav-active-underline"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full ${
+                          headerScrolled ? 'bg-abc-green-deep' : 'bg-abc-gold'
+                        }`}
+                      />
+                    )}
+                  </a>
+                );
+              })}
             </nav>
 
             {/* Zone 3: Language Switch + Primary Action */}
@@ -736,6 +824,9 @@ export function PublicLandingPage({
                 <Menu className="w-5 h-5" />
               </button>
             </div>
+          </div>
+          <div className={`transition-opacity duration-300 ${headerScrolled ? 'opacity-100' : 'opacity-0'}`}>
+            <ScrollProgressRail className="bg-gradient-to-r from-abc-green-deep via-abc-sage to-abc-gold" />
           </div>
         </header>
 
@@ -879,8 +970,11 @@ export function PublicLandingPage({
             className="absolute inset-0 bg-gradient-to-b from-[#162216]/72 via-[#1a2919]/58 to-[#142014]/82"
           />
 
-          {/* Centered Confident Hero Copy */}
-          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-24 text-center text-white space-y-6">
+          {/* Centered Confident Hero Copy with Scroll-Linked Depth Lift */}
+          <motion.div
+            style={{ y: heroContentY, opacity: heroContentOpacity }}
+            className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-24 text-center text-white space-y-6 will-change-transform"
+          >
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -892,21 +986,23 @@ export function PublicLandingPage({
                 : 'Dhad Academy · Arabic & Quranic Foundations for All Ages'}
             </motion.p>
 
-            <motion.h1
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.08, ease: DHAD_EASE }}
-              className="font-display-editorial text-[clamp(2.35rem,5vw,4.1rem)] font-bold leading-[1.15] text-white"
-            >
-              {isAr
-                ? 'أنت تحدّد أهدافك، ونحن نُنجز الباقي'
-                : 'You Define Your Goals, We Do the Rest.'}
-            </motion.h1>
+            <div className="overflow-hidden">
+              <motion.h1
+                initial={{ opacity: 0, y: '28%' }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.08, ease: DHAD_EASE }}
+                className="font-display-editorial text-[clamp(2.35rem,5vw,4.1rem)] font-bold leading-[1.15] text-white"
+              >
+                {isAr
+                  ? 'أنت تحدّد أهدافك، ونحن نُنجز الباقي'
+                  : 'You Define Your Goals, We Do the Rest.'}
+              </motion.h1>
+            </div>
 
             <motion.p
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.18, ease: DHAD_EASE }}
+              transition={{ duration: 0.7, delay: 0.2, ease: DHAD_EASE }}
               className="text-base sm:text-xl text-white/90 leading-relaxed max-w-2xl mx-auto"
             >
               {isAr
@@ -917,13 +1013,15 @@ export function PublicLandingPage({
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, delay: 0.28, ease: DHAD_EASE }}
+              transition={{ duration: 0.65, delay: 0.3, ease: DHAD_EASE }}
               className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-3"
             >
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ y: -2, scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={onStartPlacement}
-                className="group inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_14px_30px_rgba(0,0,0,0.28)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
+                className="abc-btn-shimmer group inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_14px_30px_rgba(0,0,0,0.28)] transition-colors duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
               >
                 <span>{isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}</span>
                 <ArrowRight
@@ -931,20 +1029,22 @@ export function PublicLandingPage({
                     isAr ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'
                   }`}
                 />
-              </button>
+              </motion.button>
 
-              <a
+              <motion.a
                 href="#classes"
-                className="inline-flex items-center justify-center px-6 py-3 rounded-lg border border-white/50 text-white hover:bg-white/15 font-semibold text-sm sm:text-base transition-colors whitespace-nowrap min-h-[48px]"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                className="inline-flex items-center justify-center px-6 py-3 rounded-lg border border-white/50 text-white hover:bg-white/15 hover:border-white/80 font-semibold text-sm sm:text-base transition-colors whitespace-nowrap min-h-[48px]"
               >
                 {isAr ? 'استعرض المستويات' : 'Explore Classes'}
-              </a>
+              </motion.a>
             </motion.div>
 
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.7, delay: 0.4 }}
+              transition={{ duration: 0.7, delay: 0.42 }}
               className="pt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-sm text-white/85"
             >
               <span>{isAr ? '12 حصة شهرية' : '12 monthly classes'}</span>
@@ -953,18 +1053,18 @@ export function PublicLandingPage({
               <span aria-hidden="true">·</span>
               <span>{isAr ? 'حصة تجريبية مجانية' : 'Free trial included'}</span>
             </motion.div>
-          </div>
+          </motion.div>
 
-          {/* Quiet Scene Caption + Clickable Reel Switcher */}
-          <div className="absolute bottom-6 inset-x-0 z-10 flex flex-col items-center gap-2.5 px-4">
+          {/* Quiet Scene Caption + Auto-Filling Progress Bar Reel Switcher */}
+          <div className="absolute bottom-7 inset-x-0 z-10 flex flex-col items-center gap-3 px-4">
             <AnimatePresence mode="wait">
               <motion.span
                 key={heroSlides[activeHeroSlide].id}
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.3 }}
-                className="text-xs font-medium text-white/80 tracking-wide text-center"
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.32, ease: DHAD_EASE }}
+                className="text-xs font-medium text-white/85 tracking-wide text-center"
               >
                 {isAr
                   ? heroSlides[activeHeroSlide].captionAr
@@ -983,14 +1083,32 @@ export function PublicLandingPage({
                     aria-selected={isActive}
                     aria-label={isAr ? slide.captionAr : slide.captionEn}
                     onClick={() => setActiveHeroSlide(idx)}
-                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                      isActive ? 'w-9 bg-abc-gold' : 'w-4 bg-white/40 hover:bg-white/65'
+                    className={`relative h-1.5 rounded-full overflow-hidden transition-all duration-300 cursor-pointer ${
+                      isActive ? 'w-12 bg-white/30' : 'w-4 bg-white/35 hover:bg-white/60'
                     }`}
-                  />
+                  >
+                    {isActive && (
+                      <span
+                        key={`${slide.id}-${activeHeroSlide}`}
+                        className="abc-hero-progress-fill absolute inset-0 rounded-full bg-abc-gold"
+                      />
+                    )}
+                  </button>
                 );
               })}
             </div>
           </div>
+
+          {/* Gentle Desktop Scroll-Down Cue */}
+          <motion.a
+            href="#pillars"
+            aria-label={isAr ? 'اكتشف المزيد' : 'Scroll down to explore'}
+            animate={{ y: [0, 6, 0] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+            className="hidden md:flex absolute bottom-6 end-8 z-10 w-9 h-9 rounded-full border border-white/30 text-white/80 hover:text-white hover:border-white/70 items-center justify-center transition-colors"
+          >
+            <ChevronDown className="w-4 h-4" />
+          </motion.a>
 
           {/* Subtle Botanical Sage Base Accent Line */}
           <div
@@ -1000,7 +1118,7 @@ export function PublicLandingPage({
         </section>
 
         {/* 2. Three Value Pillars Strip */}
-        <section className="bg-white border-b border-abc-sage-border/80">
+        <section id="pillars" className="bg-white border-b border-abc-sage-border/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
             <div className="grid md:grid-cols-3 gap-10 lg:gap-12">
               {valuePillars.map((pillar, idx) => {
@@ -1008,13 +1126,13 @@ export function PublicLandingPage({
                 return (
                   <EditorialReveal
                     key={pillar.title}
-                    delay={idx * 0.08}
-                    className="text-center space-y-3.5 px-2"
+                    delay={idx * 0.1}
+                    className="group text-center space-y-3.5 px-4 py-5 rounded-2xl transition-all duration-300 hover:bg-abc-sage-mist hover:-translate-y-1"
                   >
-                    <div className="mx-auto w-14 h-14 rounded-2xl bg-abc-sage-soft text-abc-green-deep flex items-center justify-center">
+                    <div className="mx-auto w-14 h-14 rounded-2xl bg-abc-sage-soft text-abc-green-deep flex items-center justify-center transition-all duration-300 group-hover:bg-abc-green-deep group-hover:text-white group-hover:scale-105 group-hover:shadow-[0_12px_24px_rgba(61,110,53,0.22)]">
                       <Icon className="w-7 h-7" strokeWidth={1.75} />
                     </div>
-                    <h2 className="font-display-editorial text-xl font-bold text-abc-charcoal">
+                    <h2 className="font-display-editorial text-xl font-bold text-abc-charcoal group-hover:text-abc-green-dark transition-colors">
                       {pillar.title}
                     </h2>
                     <p className="text-sm sm:text-[15px] text-abc-muted leading-relaxed max-w-sm mx-auto">
@@ -1028,7 +1146,7 @@ export function PublicLandingPage({
         </section>
 
         {/* 3. Simple Monthly Plan Spotlight ($59.99 / mo) */}
-        <section id="pricing" className="bg-abc-sage-mist border-b border-abc-sage-border/80">
+        <section id="pricing" className="bg-abc-sage-mist abc-botanical-dots border-b border-abc-sage-border/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
             <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
               <EditorialReveal className="lg:col-span-6 space-y-6">
@@ -1038,9 +1156,12 @@ export function PublicLandingPage({
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-baseline gap-2.5">
-                    <span className="font-display-editorial text-4xl sm:text-5xl font-bold text-abc-green-dark tabular-nums">
-                      $59.99
-                    </span>
+                    <AnimatedNumber
+                      value={59.99}
+                      decimals={2}
+                      prefix="$"
+                      className="font-display-editorial text-4xl sm:text-5xl font-bold text-abc-green-dark"
+                    />
                     <span className="text-lg font-medium text-abc-muted">
                       {isAr ? '/ شهرياً' : '/ per month'}
                     </span>
@@ -1053,28 +1174,38 @@ export function PublicLandingPage({
                 </div>
 
                 <ul className="space-y-3 pt-1">
-                  {planFeatures.map((item) => (
-                    <li
+                  {planFeatures.map((item, idx) => (
+                    <motion.li
                       key={item}
+                      initial={{ opacity: 0, x: isAr ? 14 : -14 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true, amount: 'some' }}
+                      transition={{ duration: 0.45, delay: 0.08 + idx * 0.055, ease: DHAD_EASE }}
                       className="flex items-start gap-3 text-sm sm:text-[15px] text-abc-charcoal leading-relaxed"
                     >
                       <span className="mt-1 w-5 h-5 rounded-full bg-abc-sage/30 text-abc-green-dark flex items-center justify-center shrink-0">
                         <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
                       </span>
                       <span>{item}</span>
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
 
                 <div className="pt-2 flex flex-wrap items-center gap-4">
-                  <button
+                  <motion.button
                     type="button"
+                    whileHover={{ y: -2, scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => onSelectPlan(featuredMonthlyPlan)}
-                    className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-sm sm:text-base shadow-[0_8px_20px_rgba(230,190,41,0.28)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[46px]"
+                    className="abc-btn-shimmer group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-sm sm:text-base shadow-[0_8px_20px_rgba(230,190,41,0.28)] transition-colors duration-200 cursor-pointer whitespace-nowrap min-h-[46px]"
                   >
                     <span>{isAr ? 'احجز تجربتك المجانية' : 'Claim Free Trial'}</span>
-                    <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
-                  </button>
+                    <ArrowRight
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        isAr ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'
+                      }`}
+                    />
+                  </motion.button>
 
                   <button
                     type="button"
@@ -1086,19 +1217,36 @@ export function PublicLandingPage({
                 </div>
               </EditorialReveal>
 
-              <EditorialReveal delay={0.1} className="lg:col-span-6">
-                <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-abc-sage-soft to-abc-olive-soft shadow-[0_20px_50px_rgba(44,80,38,0.12)]">
-                  <img
-                    src={ACADEMY_IMAGES.kidsStudyPhoto}
-                    alt={
-                      isAr
-                        ? 'أطفال يتعلمون اللغة العربية بسعادة مع الكتب المصورة والأجهزة اللوحية'
-                        : 'Smiling children learning Arabic together with an illustrated storybook and tablet'
-                    }
-                    className="w-full h-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                </div>
+              <EditorialReveal delay={0.12} className="lg:col-span-6 relative">
+                <ParallaxFrame
+                  src={ACADEMY_IMAGES.kidsStudyPhoto}
+                  alt={
+                    isAr
+                      ? 'أطفال يتعلمون اللغة العربية بسعادة مع الكتب المصورة والأجهزة اللوحية'
+                      : 'Smiling children learning Arabic together with an illustrated storybook and tablet'
+                  }
+                  strength={28}
+                  className="aspect-[4/3] w-full rounded-2xl bg-gradient-to-br from-abc-sage-soft to-abc-olive-soft shadow-[0_24px_60px_rgba(44,80,38,0.14)]"
+                />
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 'some' }}
+                  transition={{ duration: 0.65, delay: 0.25, ease: DHAD_EASE }}
+                  className="hidden sm:flex items-center gap-3 absolute -bottom-5 start-5 bg-white/95 backdrop-blur-md border border-abc-sage-border rounded-xl px-4 py-3 shadow-[0_14px_34px_rgba(44,80,38,0.12)]"
+                >
+                  <div className="w-9 h-9 rounded-lg bg-abc-sage-soft text-abc-green-deep flex items-center justify-center shrink-0">
+                    <Calendar className="w-4 h-4" />
+                  </div>
+                  <div className="text-xs leading-snug">
+                    <div className="font-bold text-abc-charcoal tabular-nums">
+                      {isAr ? '12 حصة · 45 دقيقة' : '12 Classes · 45 min'}
+                    </div>
+                    <div className="text-abc-muted">
+                      {isAr ? 'فردي مباشر 1:1 مع معلم عربي' : 'Live 1:1 with native teacher'}
+                    </div>
+                  </div>
+                </motion.div>
               </EditorialReveal>
             </div>
           </div>
@@ -1125,102 +1273,113 @@ export function PublicLandingPage({
               {courseTiers.map((tier, idx) => (
                 <EditorialReveal
                   key={tier.id}
-                  delay={idx * 0.08}
+                  delay={idx * 0.1}
                   className="flex flex-col h-full"
                 >
-                  <div
-                    className={`flex flex-col h-full rounded-2xl overflow-hidden bg-white transition-transform duration-200 hover:-translate-y-1 ${
-                      tier.featured
-                        ? 'border-2 border-abc-olive shadow-[0_18px_42px_rgba(111,117,35,0.14)]'
-                        : 'border border-abc-sage-border shadow-[0_10px_28px_rgba(44,80,38,0.06)]'
-                    }`}
+                  <motion.div
+                    whileHover={{ y: -8 }}
+                    transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                    className="flex flex-col h-full"
                   >
-                    {/* Clean Colored Level Header Band */}
-                    <div className={`${tier.headerBgClass} text-white px-6 py-7 space-y-2.5 text-center`}>
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-abc-gold text-abc-charcoal text-xs font-bold tracking-wide">
-                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                        <span>{isAr ? 'تجربة مجانية' : 'Free Trial'}</span>
-                      </div>
-
-                      <div className="font-mono text-xs tracking-widest text-white/85 pt-1">
-                        {tier.code}
-                      </div>
-
-                      <h3 className="font-display-editorial text-2xl sm:text-[26px] font-bold leading-snug">
-                        {isAr ? tier.levelLabelAr : tier.levelLabelEn}
-                      </h3>
-
-                      <p className="text-xs sm:text-sm text-white/90">
-                        {isAr ? tier.titleAr : tier.titleEn}
-                      </p>
-                    </div>
-
-                    {/* Price + Features Body */}
-                    <div className="p-6 sm:p-7 flex flex-col flex-1 justify-between gap-6">
-                      <div className="space-y-5">
-                        <div className="text-center pb-5 border-b border-abc-sage-border">
-                          <div className="flex items-baseline justify-center gap-1.5">
-                            <span
-                              className={`font-display-editorial text-3xl sm:text-4xl font-bold tabular-nums ${tier.accentTextClass}`}
-                            >
-                              {tier.price}
-                            </span>
-                            <span className="text-xs sm:text-sm text-abc-muted">
-                              {isAr ? '/ شهرياً' : '/ per month'}
-                            </span>
-                          </div>
-                          <p className="text-xs sm:text-sm text-abc-muted leading-relaxed mt-2.5">
-                            {isAr ? tier.summaryAr : tier.summaryEn}
-                          </p>
+                    <SpotlightCard
+                      className={`flex flex-col h-full rounded-2xl overflow-hidden bg-white transition-shadow duration-300 ${
+                        tier.featured
+                          ? 'border-2 border-abc-olive shadow-[0_18px_46px_rgba(111,117,35,0.16)] hover:shadow-[0_28px_62px_rgba(111,117,35,0.22)]'
+                          : 'border border-abc-sage-border shadow-[0_10px_28px_rgba(44,80,38,0.06)] hover:shadow-[0_24px_52px_rgba(44,80,38,0.14)]'
+                      }`}
+                    >
+                      {/* Clean Colored Level Header Band */}
+                      <div className={`${tier.headerBgClass} text-white px-6 py-7 space-y-2.5 text-center relative z-10`}>
+                        <div className="abc-badge-sheen inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-abc-gold text-abc-charcoal text-xs font-bold tracking-wide">
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                          <span>{isAr ? 'تجربة مجانية' : 'Free Trial'}</span>
                         </div>
 
-                        <ul className="space-y-3">
-                          {(isAr ? tier.featuresAr : tier.featuresEn).map((feat) => (
-                            <li
-                              key={feat}
-                              className="flex items-start gap-2.5 text-sm text-abc-charcoal leading-snug"
-                            >
-                              <Check
-                                className={`w-4 h-4 shrink-0 mt-0.5 ${tier.accentTextClass}`}
-                                strokeWidth={2.4}
-                              />
-                              <span>{feat}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        <div className="font-mono text-xs tracking-widest text-white/85 pt-1">
+                          {tier.code}
+                        </div>
+
+                        <h3 className="font-display-editorial text-2xl sm:text-[26px] font-bold leading-snug">
+                          {isAr ? tier.levelLabelAr : tier.levelLabelEn}
+                        </h3>
+
+                        <p className="text-xs sm:text-sm text-white/90">
+                          {isAr ? tier.titleAr : tier.titleEn}
+                        </p>
                       </div>
 
-                      <div className="space-y-2.5 pt-2">
-                        <button
-                          type="button"
-                          onClick={onStartPlacement}
-                          className={`w-full py-3 px-5 rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[44px] ${
-                            tier.featured
-                              ? 'bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal'
-                              : 'bg-abc-green-deep hover:bg-abc-green-dark text-white'
-                          }`}
-                        >
-                          {isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}
-                        </button>
+                      {/* Price + Features Body */}
+                      <div className="p-6 sm:p-7 flex flex-col flex-1 justify-between gap-6 relative z-10">
+                        <div className="space-y-5">
+                          <div className="text-center pb-5 border-b border-abc-sage-border">
+                            <div className="flex items-baseline justify-center gap-1.5">
+                              <span
+                                className={`font-display-editorial text-3xl sm:text-4xl font-bold tabular-nums ${tier.accentTextClass}`}
+                              >
+                                {tier.price}
+                              </span>
+                              <span className="text-xs sm:text-sm text-abc-muted">
+                                {isAr ? '/ شهرياً' : '/ per month'}
+                              </span>
+                            </div>
+                            <p className="text-xs sm:text-sm text-abc-muted leading-relaxed mt-2.5">
+                              {isAr ? tier.summaryAr : tier.summaryEn}
+                            </p>
+                          </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSyllabus(tier.targetProgramSlug)}
-                          className="w-full py-1.5 text-xs font-semibold text-abc-muted hover:text-abc-green-deep transition-colors cursor-pointer"
-                        >
-                          {isAr ? 'عرض تفاصيل المنهج' : 'View Full Syllabus'}
-                        </button>
+                          <ul className="space-y-3">
+                            {(isAr ? tier.featuresAr : tier.featuresEn).map((feat) => (
+                              <li
+                                key={feat}
+                                className="flex items-start gap-2.5 text-sm text-abc-charcoal leading-snug"
+                              >
+                                <Check
+                                  className={`w-4 h-4 shrink-0 mt-0.5 ${tier.accentTextClass}`}
+                                  strokeWidth={2.4}
+                                />
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="space-y-2.5 pt-2">
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.97 }}
+                            onClick={onStartPlacement}
+                            className={`w-full py-3 px-5 rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[44px] ${
+                              tier.featured
+                                ? 'abc-btn-shimmer bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal'
+                                : 'bg-abc-green-deep hover:bg-abc-green-dark text-white'
+                            }`}
+                          >
+                            {isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}
+                          </motion.button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSyllabus(tier.targetProgramSlug)}
+                            className="w-full py-1.5 text-xs font-semibold text-abc-muted hover:text-abc-green-deep transition-colors cursor-pointer"
+                          >
+                            {isAr ? 'عرض تفاصيل المنهج' : 'View Full Syllabus'}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    </SpotlightCard>
+                  </motion.div>
                 </EditorialReveal>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 5. Four Benefits Grid & Cultural / Live Study Gallery */}
-        <section id="benefits" className="bg-abc-sage-soft border-b border-abc-sage-border/80">
+        {/* 5. Four Benefits Grid & Opposing Scroll-Parallax Dual Gallery */}
+        <section
+          id="benefits"
+          ref={benefitsRef}
+          className="bg-abc-sage-soft border-b border-abc-sage-border/80 overflow-hidden"
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
             <div className="grid lg:grid-cols-12 gap-12 lg:gap-14 items-center">
               <EditorialReveal className="lg:col-span-6 space-y-8">
@@ -1236,25 +1395,28 @@ export function PublicLandingPage({
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-x-7 gap-y-8">
-                  {keyBenefits.map((item) => {
+                  {keyBenefits.map((item, idx) => {
                     const Icon = item.icon;
                     return (
-                      <div key={item.title} className="space-y-2.5">
-                        <div className="w-11 h-11 rounded-xl bg-white border border-abc-sage-border text-abc-green-deep flex items-center justify-center shadow-[0_2px_8px_rgba(44,80,38,0.05)]">
+                      <EditorialReveal key={item.title} delay={idx * 0.07} y={16} className="group space-y-2.5">
+                        <div className="w-11 h-11 rounded-xl bg-white border border-abc-sage-border text-abc-green-deep flex items-center justify-center shadow-[0_2px_8px_rgba(44,80,38,0.05)] transition-all duration-300 group-hover:bg-abc-green-deep group-hover:text-white group-hover:border-abc-green-deep group-hover:-translate-y-0.5">
                           <Icon className="w-5 h-5" strokeWidth={1.85} />
                         </div>
                         <h3 className="font-semibold text-base text-abc-charcoal leading-snug">
                           {item.title}
                         </h3>
                         <p className="text-sm text-abc-muted leading-relaxed">{item.desc}</p>
-                      </div>
+                      </EditorialReveal>
                     );
                   })}
                 </div>
               </EditorialReveal>
 
-              <EditorialReveal delay={0.1} className="lg:col-span-6 grid sm:grid-cols-2 gap-5 items-stretch">
-                <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[300px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-sage-mist to-abc-olive-soft shadow-[0_16px_38px_rgba(44,80,38,0.12)]">
+              <div className="lg:col-span-6 grid sm:grid-cols-2 gap-5 items-stretch">
+                <motion.div
+                  style={{ y: galleryFirstY }}
+                  className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[320px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-sage-mist to-abc-olive-soft shadow-[0_20px_44px_rgba(44,80,38,0.14)] will-change-transform group"
+                >
                   <img
                     src={ACADEMY_IMAGES.liveTutoringPhoto}
                     alt={
@@ -1262,11 +1424,14 @@ export function PublicLandingPage({
                         ? 'طالبة تبتسم أثناء حصة عربية مباشرة عبر الإنترنت'
                         : 'Smiling student enjoying a live 1:1 online Arabic tutoring session'
                     }
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     referrerPolicy="no-referrer"
                   />
-                </div>
-                <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[300px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-olive-soft to-abc-sage-mist shadow-[0_16px_38px_rgba(44,80,38,0.12)]">
+                </motion.div>
+                <motion.div
+                  style={{ y: gallerySecondY }}
+                  className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[320px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-olive-soft to-abc-sage-mist shadow-[0_20px_44px_rgba(44,80,38,0.14)] will-change-transform group"
+                >
                   <img
                     src={ACADEMY_IMAGES.cultureCalligraphy}
                     alt={
@@ -1274,17 +1439,27 @@ export function PublicLandingPage({
                         ? 'أدوات الخط العربي التقليدي مع دفتر كتابة وفرع زيتون وكوب شاي بالنعناع'
                         : 'Arabic calligraphy reed pen, open notebook, olive branch, and mint tea on a sunlit desk'
                     }
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     referrerPolicy="no-referrer"
                   />
-                </div>
-              </EditorialReveal>
+                </motion.div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 6. Three-Step Journey ("Start a Fun Journey Today") */}
-        <section id="journey" className="bg-white border-b border-abc-sage-border/80">
+        {/* Subtle Botanical Kinetic Calligraphy Ribbon */}
+        <div className="bg-abc-green-dark py-4 sm:py-5 border-b border-abc-sage/20">
+          <KineticMarquee
+            items={skillMarqueeItems}
+            textClassName="text-white/95"
+            secondaryClassName="text-abc-gold-bright/85"
+            diamondClassName="bg-abc-sage/70"
+          />
+        </div>
+
+        {/* 6. Three-Step Journey with Scroll-Drawing Connector Line */}
+        <section id="journey" ref={journeyRef} className="bg-white border-b border-abc-sage-border/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 space-y-12">
             <EditorialReveal className="text-center max-w-2xl mx-auto space-y-3">
               <p className="text-sm font-semibold text-abc-green-deep">
@@ -1295,31 +1470,55 @@ export function PublicLandingPage({
               </h2>
             </EditorialReveal>
 
-            <div className="grid md:grid-cols-3 gap-8 lg:gap-10">
-              {enrollmentSteps.map((step, idx) => (
-                <EditorialReveal
-                  key={step.num}
-                  delay={idx * 0.08}
-                  className="text-center space-y-4 px-3"
-                >
-                  <div className="mx-auto w-14 h-14 rounded-full bg-abc-green-deep text-white font-mono text-lg font-bold flex items-center justify-center tabular-nums shadow-[0_10px_24px_rgba(61,110,53,0.22)]">
-                    {step.num}
-                  </div>
-                  <h3 className="font-display-editorial text-xl font-bold text-abc-charcoal">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm sm:text-[15px] text-abc-muted leading-relaxed max-w-xs mx-auto">
-                    {step.desc}
-                  </p>
-                </EditorialReveal>
-              ))}
+            <div className="relative">
+              {/* Quiet Background Track + Animated Scroll-Linked Botanical Line (Desktop) */}
+              <div
+                aria-hidden="true"
+                className="hidden md:block absolute top-7 inset-x-[16.5%] h-[2px] bg-abc-sage-border overflow-hidden rounded-full"
+              >
+                <motion.div
+                  style={{ scaleX: journeyLineScale }}
+                  className="w-full h-full origin-left rtl:origin-right bg-gradient-to-r from-abc-green-deep via-abc-sage to-abc-gold"
+                />
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-8 lg:gap-10 relative z-10">
+                {enrollmentSteps.map((step, idx) => (
+                  <motion.div
+                    key={step.num}
+                    initial={{ opacity: 0, y: 22 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 'some' }}
+                    transition={{ duration: 0.6, delay: idx * 0.14, ease: DHAD_EASE }}
+                    className="group text-center space-y-4 px-3"
+                  >
+                    <motion.div
+                      initial={{ scale: 0.78 }}
+                      whileInView={{ scale: 1 }}
+                      viewport={{ once: true, amount: 'some' }}
+                      transition={{ type: 'spring', stiffness: 320, damping: 20, delay: idx * 0.14 }}
+                      className="mx-auto w-14 h-14 rounded-full bg-abc-green-deep text-white font-mono text-lg font-bold flex items-center justify-center tabular-nums ring-8 ring-white shadow-[0_10px_24px_rgba(61,110,53,0.24)] transition-transform duration-300 group-hover:scale-110"
+                    >
+                      {step.num}
+                    </motion.div>
+                    <h3 className="font-display-editorial text-xl font-bold text-abc-charcoal">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm sm:text-[15px] text-abc-muted leading-relaxed max-w-xs mx-auto">
+                      {step.desc}
+                    </p>
+                  </motion.div>
+                ))}
+              </div>
             </div>
 
             <div className="text-center pt-2">
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ y: -2, scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={isAuthenticated ? onOpenPortal : triggerSignUp}
-                className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_10px_24px_rgba(230,190,41,0.3)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
+                className="abc-btn-shimmer group inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_10px_24px_rgba(230,190,41,0.3)] transition-colors duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
               >
                 <span>
                   {isAuthenticated
@@ -1328,8 +1527,12 @@ export function PublicLandingPage({
                     ? 'سجّل الآن وجرّب مجاناً'
                     : 'Enroll Today'}
                 </span>
-                <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
-              </button>
+                <ArrowRight
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isAr ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'
+                  }`}
+                />
+              </motion.button>
             </div>
           </div>
         </section>
@@ -1554,7 +1757,7 @@ export function PublicLandingPage({
         {verifyModal}
         {previewModal}
 
-        {/* Floating Back-to-Top Button */}
+        {/* Floating Back-to-Top Button with Live Circular Scroll Progress Ring */}
         <AnimatePresence>
           {showScrollTop && !mobileMenuOpen && !previewLesson && !policyModal && !verifyModalOpen && (
             <motion.button
@@ -1563,11 +1766,39 @@ export function PublicLandingPage({
               initial={{ opacity: 0, scale: 0.85, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.85, y: 12 }}
+              whileHover={{ y: -2, scale: 1.05 }}
+              whileTap={{ scale: 0.94 }}
               transition={{ duration: 0.2, ease: DHAD_EASE }}
               aria-label={isAr ? 'العودة إلى أعلى الصفحة' : 'Back to top'}
-              className="fixed bottom-6 end-5 lg:end-7 z-40 w-11 h-11 rounded-full bg-abc-green-deep hover:bg-abc-green-dark text-white shadow-[0_12px_28px_rgba(44,80,38,0.28)] flex items-center justify-center transition-colors cursor-pointer"
+              className="fixed bottom-6 end-5 lg:end-7 z-40 w-12 h-12 rounded-full bg-white text-abc-green-deep shadow-[0_12px_30px_rgba(44,80,38,0.22)] flex items-center justify-center cursor-pointer"
             >
-              <ArrowUp className="w-4 h-4" />
+              <svg
+                viewBox="0 0 44 44"
+                className="w-12 h-12 -rotate-90 absolute inset-0"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="19"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity="0.14"
+                  strokeWidth="2.5"
+                />
+                <motion.circle
+                  cx="22"
+                  cy="22"
+                  r="19"
+                  fill="none"
+                  stroke="#E6BE29"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  style={{ strokeDashoffset: ringDashOffset }}
+                />
+              </svg>
+              <ArrowUp className="w-4 h-4 relative z-10" />
             </motion.button>
           )}
         </AnimatePresence>
