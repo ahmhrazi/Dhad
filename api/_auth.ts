@@ -1,41 +1,139 @@
+import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'abumahdi.harazi@gmail.com';
 export const DEFAULT_FROM_ADDRESS = 'Dhad Academy <onboarding@resend.dev>';
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'theta-eon-427618-p6';
+const GOOGLE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
-let cachedApp: ReturnType<typeof initializeApp> | null = null;
+export interface VerifiedFirebaseToken {
+  uid: string;
+  email?: string;
+  email_verified?: boolean;
+  iss: string;
+  aud: string;
+  sub: string;
+  exp: number;
+  iat: number;
+}
 
-function getFirebaseApp(): ReturnType<typeof initializeApp> {
-  if (cachedApp) return cachedApp;
+let cachedCerts: Record<string, string> = {};
+let certsExpiresAtMs = 0;
+
+function getFirebaseProjectId(): string {
   const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
-  const projectId =
+  if (
     envProjectId &&
     envProjectId !== 'remixed-project-id' &&
     envProjectId !== 'DEFAULT_GHP_PROJECT'
-      ? envProjectId
-      : DEFAULT_FIREBASE_PROJECT_ID;
-  cachedApp = getApps().length > 0 ? getApp() : initializeApp({ projectId });
-  return cachedApp;
+  ) {
+    return envProjectId;
+  }
+  return DEFAULT_FIREBASE_PROJECT_ID;
 }
 
-export async function verifyCaller(req: IncomingMessage): Promise<DecodedIdToken | null> {
-  const rawAuth = req.headers.authorization;
-  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const token = authHeader.slice('Bearer '.length).trim();
-  if (!token) return null;
+async function getGooglePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (certsExpiresAtMs > now && Object.keys(cachedCerts).length > 0) {
+    return cachedCerts;
+  }
+
+  const res = await fetch(GOOGLE_CERTS_URL);
+  if (!res.ok) {
+    throw new Error('Could not fetch Google public signing certificates.');
+  }
+
+  const cacheControl = res.headers.get('cache-control') || '';
+  const maxAgeMatch = /max-age=(\d+)/i.exec(cacheControl);
+  const maxAgeSeconds = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
+  const certs = (await res.json()) as Record<string, string>;
+
+  cachedCerts = certs;
+  certsExpiresAtMs = now + Math.max(60, maxAgeSeconds) * 1000;
+  return certs;
+}
+
+function decodeBase64UrlJson<T>(segment: string): T | null {
   try {
-    return await getAuth(getFirebaseApp()).verifyIdToken(token);
+    const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padLength = (4 - (normalized.length % 4)) % 4;
+    const padded = normalized + '='.repeat(padLength);
+    return JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as T;
   } catch {
     return null;
   }
 }
 
-export function isBootstrappedAdmin(decoded: DecodedIdToken): boolean {
+export async function verifyCaller(req: IncomingMessage): Promise<VerifiedFirebaseToken | null> {
+  const rawAuth = req.headers.authorization;
+  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice('Bearer '.length).trim();
+  if (!token) return null;
+
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, signatureB64] = parts;
+  if (!headerB64 || !payloadB64 || !signatureB64) return null;
+
+  const header = decodeBase64UrlJson<{ alg?: string; kid?: string }>(headerB64);
+  const payload = decodeBase64UrlJson<Record<string, unknown>>(payloadB64);
+  if (!header || !payload) return null;
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) return null;
+
+  const projectId = getFirebaseProjectId();
+  const expectedIssuer = `https://securetoken.google.com/${projectId}`;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const exp = typeof payload.exp === 'number' ? payload.exp : 0;
+  const iat = typeof payload.iat === 'number' ? payload.iat : 0;
+  const authTime = typeof payload.auth_time === 'number' ? payload.auth_time : iat;
+  const sub = typeof payload.sub === 'string' ? payload.sub : '';
+
+  if (
+    payload.aud !== projectId ||
+    payload.iss !== expectedIssuer ||
+    !sub ||
+    sub.length > 128 ||
+    exp <= nowSec ||
+    iat > nowSec + 60 ||
+    authTime > nowSec + 60
+  ) {
+    return null;
+  }
+
+  try {
+    const certs = await getGooglePublicCerts();
+    const certPem = certs[header.kid];
+    if (!certPem) return null;
+
+    const normalizedSig = signatureB64.replace(/-/g, '+').replace(/_/g, '/');
+    const sigPad = (4 - (normalizedSig.length % 4)) % 4;
+    const signature = Buffer.from(normalizedSig + '='.repeat(sigPad), 'base64');
+
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(`${headerB64}.${payloadB64}`);
+    verifier.end();
+
+    if (!verifier.verify(certPem, signature)) return null;
+
+    return {
+      uid: sub,
+      email: typeof payload.email === 'string' ? payload.email : undefined,
+      email_verified: payload.email_verified === true,
+      iss: String(payload.iss),
+      aud: String(payload.aud),
+      sub,
+      exp,
+      iat,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function isBootstrappedAdmin(decoded: VerifiedFirebaseToken): boolean {
   return (
     decoded.email_verified === true &&
     decoded.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
@@ -93,7 +191,10 @@ export async function readJsonBody(
   return JSON.parse(text);
 }
 
-export function resolveRequestOrigin(req: IncomingMessage): { host: string | undefined; protocol: string } {
+export function resolveRequestOrigin(req: IncomingMessage): {
+  host: string | undefined;
+  protocol: string;
+} {
   const forwardedHost = getHeader(req, 'x-forwarded-host');
   const forwardedProto = getHeader(req, 'x-forwarded-proto');
   const host = (forwardedHost || getHeader(req, 'host') || '').split(',')[0]?.trim() || undefined;
