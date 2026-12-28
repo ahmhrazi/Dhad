@@ -948,6 +948,9 @@ export function PublicLandingPage({
                   key={slide.id}
                   src={slide.src}
                   alt={isAr ? slide.altAr : slide.altEn}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  fetchPriority={idx === 0 ? 'high' : 'low'}
                   initial={false}
                   animate={{
                     opacity: isActive ? 1 : 0,
@@ -1424,6 +1427,8 @@ export function PublicLandingPage({
                         ? 'طالبة تبتسم أثناء حصة عربية مباشرة عبر الإنترنت'
                         : 'Smiling student enjoying a live 1:1 online Arabic tutoring session'
                     }
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     referrerPolicy="no-referrer"
                   />
@@ -1439,6 +1444,8 @@ export function PublicLandingPage({
                         ? 'أدوات الخط العربي التقليدي مع دفتر كتابة وفرع زيتون وكوب شاي بالنعناع'
                         : 'Arabic calligraphy reed pen, open notebook, olive branch, and mint tea on a sunlit desk'
                     }
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     referrerPolicy="no-referrer"
                   />

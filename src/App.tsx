@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { I18nProvider } from '@/src/i18n/I18nContext';
 import { AuthProvider, useAuth } from '@/src/components/auth/AuthContext';
@@ -26,13 +26,37 @@ import type {
   Testimonial,
 } from '@/src/types/academy';
 import { PublicLandingPage } from '@/src/pages/public/PublicLandingPage';
-import { PlacementTestPage } from '@/src/pages/public/PlacementTestPage';
-import { OnboardingPage } from '@/src/pages/portals/OnboardingPage';
-import { StudentPortal } from '@/src/pages/portals/StudentPortal';
-import { ParentPortal } from '@/src/pages/portals/ParentPortal';
-import { TeacherPortal } from '@/src/pages/portals/TeacherPortal';
-import { AdminPortal } from '@/src/pages/portals/AdminPortal';
-import { FinancePortal } from '@/src/pages/portals/FinancePortal';
+
+const PlacementTestPage = lazy(() =>
+  import('@/src/pages/public/PlacementTestPage').then((m) => ({ default: m.PlacementTestPage }))
+);
+const OnboardingPage = lazy(() =>
+  import('@/src/pages/portals/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
+);
+const StudentPortal = lazy(() =>
+  import('@/src/pages/portals/StudentPortal').then((m) => ({ default: m.StudentPortal }))
+);
+const ParentPortal = lazy(() =>
+  import('@/src/pages/portals/ParentPortal').then((m) => ({ default: m.ParentPortal }))
+);
+const TeacherPortal = lazy(() =>
+  import('@/src/pages/portals/TeacherPortal').then((m) => ({ default: m.TeacherPortal }))
+);
+const AdminPortal = lazy(() =>
+  import('@/src/pages/portals/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+);
+const FinancePortal = lazy(() =>
+  import('@/src/pages/portals/FinancePortal').then((m) => ({ default: m.FinancePortal }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-screen bg-academy-canvas flex flex-col items-center justify-center gap-3 px-4">
+      <DhadMascot size="lg" floating />
+      <p className="text-sm font-semibold text-academy-navy">Loading workspace…</p>
+    </div>
+  );
+}
 
 function AcademyAppShell() {
   const {
@@ -366,7 +390,7 @@ function AcademyAppShell() {
 
   if (view === 'placement') {
     return (
-      <>
+      <Suspense fallback={<RouteLoadingFallback />}>
         <SeoHeadSync view={view} />
         <PlacementTestPage
           userUid={account?.uid ?? null}
@@ -389,13 +413,13 @@ function AcademyAppShell() {
           onClose={() => setAuthModalOpen(false)}
           onContinueWithGoogle={handleContinueWithGoogle}
         />
-      </>
+      </Suspense>
     );
   }
 
   if (view === 'onboarding' && user && account) {
     return (
-      <>
+      <Suspense fallback={<RouteLoadingFallback />}>
         <SeoHeadSync view={view} />
         <OnboardingPage
           account={account}
@@ -405,13 +429,13 @@ function AcademyAppShell() {
             setView(nextPortal);
           }}
         />
-      </>
+      </Suspense>
     );
   }
 
   if (user && account && view === 'student') {
     return (
-      <>
+      <Suspense fallback={<RouteLoadingFallback />}>
         <SeoHeadSync view={view} />
         <StudentPortal
           account={account}
@@ -429,13 +453,13 @@ function AcademyAppShell() {
           preselectedPlan={preselectedPlan}
           onClearPreselectedPlan={() => setPreselectedPlan(null)}
         />
-      </>
+      </Suspense>
     );
   }
 
   if (user && account && view === 'parent') {
     return (
-      <>
+      <Suspense fallback={<RouteLoadingFallback />}>
         <SeoHeadSync view={view} />
         <ParentPortal
           account={account}
@@ -446,13 +470,13 @@ function AcademyAppShell() {
           onGoHome={() => setView('public')}
           onSignOut={handleSignOut}
         />
-      </>
+      </Suspense>
     );
   }
 
   if (user && account && view === 'teacher') {
     return (
-      <>
+      <Suspense fallback={<RouteLoadingFallback />}>
         <SeoHeadSync view={view} />
         <TeacherPortal
           account={account}
@@ -462,13 +486,13 @@ function AcademyAppShell() {
           onGoHome={() => setView('public')}
           onSignOut={handleSignOut}
         />
-      </>
+      </Suspense>
     );
   }
 
   if (user && account && view === 'admin' && canOpenAdminFor(account)) {
     return (
-      <>
+      <Suspense fallback={<RouteLoadingFallback />}>
         <SeoHeadSync view={view} />
         <AdminPortal
           account={account}
@@ -484,13 +508,13 @@ function AcademyAppShell() {
           onGoHome={() => setView('public')}
           onSignOut={handleSignOut}
         />
-      </>
+      </Suspense>
     );
   }
 
   if (user && account && view === 'finance') {
     return (
-      <>
+      <Suspense fallback={<RouteLoadingFallback />}>
         <SeoHeadSync view={view} />
         <FinancePortal
           account={account}
@@ -501,7 +525,7 @@ function AcademyAppShell() {
           onGoHome={() => setView('public')}
           onSignOut={handleSignOut}
         />
-      </>
+      </Suspense>
     );
   }
 
