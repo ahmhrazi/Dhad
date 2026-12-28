@@ -37,44 +37,44 @@ export function SeoHeadSync({ view }: SeoHeadSyncProps) {
 
     const viewTitles: Record<PortalView, { ar: string; en: string }> = {
       public: {
-        ar: 'ضَاد — العربية بكل سهولة | Dhad',
-        en: 'Dhad — Arabic Made Effortless | ضَاد',
+        ar: 'ألم — العربية بكل سهولة | alm',
+        en: 'alm — Arabic Made Effortless | ألم',
       },
       placement: {
-        ar: 'اختبار تحديد المستوى — ضَاد | Dhad',
-        en: 'Arabic Placement Test — Dhad | ضَاد',
+        ar: 'اختبار تحديد المستوى — ألم | alm',
+        en: 'Arabic Placement Test — alm | ألم',
       },
       onboarding: {
-        ar: 'إعداد خطة التعلم — ضَاد | Dhad',
-        en: 'Learning Setup — Dhad | ضَاد',
+        ar: 'إعداد خطة التعلم — ألم | alm',
+        en: 'Learning Setup — alm | ألم',
       },
       student: {
-        ar: 'بوابة الطالب — ضَاد | Dhad',
-        en: 'Student Portal — Dhad | ضَاد',
+        ar: 'بوابة الطالب — ألم | alm',
+        en: 'Student Portal — alm | ألم',
       },
       parent: {
-        ar: 'بوابة ولي الأمر — ضَاد | Dhad',
-        en: 'Parent Oversight Portal — Dhad | ضَاد',
+        ar: 'بوابة ولي الأمر — ألم | alm',
+        en: 'Parent Oversight Portal — alm | ألم',
       },
       teacher: {
-        ar: 'بوابة المعلم — ضَاد | Dhad',
-        en: 'Educator Portal — Dhad | ضَاد',
+        ar: 'بوابة المعلم — ألم | alm',
+        en: 'Educator Portal — alm | ألم',
       },
       admin: {
-        ar: 'لوحة التحكم الإدارية — ضَاد | Dhad',
-        en: 'Admin Console — Dhad | ضَاد',
+        ar: 'لوحة التحكم الإدارية — ألم | alm',
+        en: 'Admin Console — alm | ألم',
       },
       finance: {
-        ar: 'الإدارة المالية — ضَاد | Dhad',
-        en: 'Finance Portal — Dhad | ضَاد',
+        ar: 'الإدارة المالية — ألم | alm',
+        en: 'Finance Portal — alm | ألم',
       },
     };
 
     const title = viewTitles[view]?.[lang] || viewTitles.public[lang];
     const description =
       lang === 'ar'
-        ? 'أتقن العربية الفصحى مع منصة ضَاد للأطفال والبالغين: مناهج متدرجة وفق CEFR، نطق صوتي وتدريب كتابة تفاعلي، وحصص مباشرة.'
-        : 'Master Modern Standard Arabic with Dhad (ضَاد). Structured CEFR courses, live classes, interactive speech & tracing for kids and adults.';
+        ? 'أتقن العربية الفصحى مع منصة ألم للأطفال والبالغين: مناهج متدرجة وفق CEFR، نطق صوتي وتدريب كتابة تفاعلي، وحصص مباشرة.'
+        : 'Master Modern Standard Arabic with alm (ألم). Structured CEFR courses, live classes, interactive speech & tracing for kids and adults.';
 
     document.title = title;
     upsertCanonical(canonicalUrl);

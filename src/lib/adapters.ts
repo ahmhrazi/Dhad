@@ -35,8 +35,8 @@ function resolveJitsiDomain(): string {
 
 function sanitizeRoomSlug(roomCode: string): string {
   const clean = roomCode.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!clean) return 'DhadAcademy-LiveRoom';
-  return clean.startsWith('DhadAcademy-') ? clean : `DhadAcademy-${clean}`;
+  if (!clean) return 'AlmAcademy-LiveRoom';
+  return clean.startsWith('AlmAcademy-') ? clean : `AlmAcademy-${clean}`;
 }
 
 export const videoProvider: VideoProvider = {
@@ -60,7 +60,7 @@ export const videoProvider: VideoProvider = {
     const domain = resolveJitsiDomain();
     const roomSlug = sanitizeRoomSlug(roomCode);
     const hashParams = [
-      `userInfo.displayName=${encodeURIComponent(displayName || 'Dhad Learner')}`,
+      `userInfo.displayName=${encodeURIComponent(displayName || 'alm Learner')}`,
       'config.prejoinPageEnabled=true',
       'config.disableDeepLinking=true',
       'config.enableWelcomePage=false',
@@ -71,7 +71,7 @@ export const videoProvider: VideoProvider = {
     const domain = resolveJitsiDomain();
     const roomSlug = sanitizeRoomSlug(roomCode);
     const hashParams = [
-      `userInfo.displayName=${encodeURIComponent(displayName || 'Dhad Learner')}`,
+      `userInfo.displayName=${encodeURIComponent(displayName || 'alm Learner')}`,
       `config.defaultLanguage=${encodeURIComponent(lang === 'ar' ? 'ar' : 'en')}`,
       'config.prejoinPageEnabled=true',
       'config.disableDeepLinking=true',

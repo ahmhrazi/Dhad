@@ -40,6 +40,7 @@ import {
   fetchNotifications,
   fetchOrders,
   fetchPlacementAttempts,
+  fetchStudentsForUser,
   markNotificationRead,
   recordLessonProgress,
   submitAssignment,
@@ -48,6 +49,7 @@ import { CheckoutModal } from '@/src/components/billing/CheckoutModal';
 import {
   ACADEMY_IMAGES,
   DEFAULT_SLOT_OFFSETS_HOURS,
+  getTeacherAvatarFallback,
   SEED_COURSES,
   SEED_LESSONS,
   SEED_PLANS,
@@ -72,6 +74,7 @@ import {
   type PortalView,
   type Program,
   type PublicTeacher,
+  type StudentProfile,
   type UserAccount,
 } from '@/src/types/academy';
 import { PortalShell, type PortalNavItem } from '@/src/components/layout/PortalShell';
@@ -149,6 +152,7 @@ export function StudentPortal({
   const [entitlements, setEntitlements] = useState<Entitlement[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [placements, setPlacements] = useState<PlacementAttempt[]>([]);
+  const [studentProfiles, setStudentProfiles] = useState<StudentProfile[]>([]);
 
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
   const enrollingCourseIdsRef = useRef<Set<string>>(new Set());
@@ -221,7 +225,7 @@ export function StudentPortal({
       if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
         return;
       }
-      const [enr, prg, asg, bkg, ord, ent, ntf, plc] = await Promise.all([
+      const [enr, prg, asg, bkg, ord, ent, ntf, plc, stu] = await Promise.all([
         fetchEnrollments(account.uid, false),
         fetchLessonProgress(account.uid),
         fetchAssignments(account.uid, 'student'),
@@ -230,6 +234,7 @@ export function StudentPortal({
         fetchEntitlements(account.uid, false),
         fetchNotifications(account.uid),
         fetchPlacementAttempts(account.uid),
+        fetchStudentsForUser(account.uid, false).catch(() => [] as StudentProfile[]),
       ]);
       if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
         return;
@@ -242,6 +247,7 @@ export function StudentPortal({
       setEntitlements(ent);
       setNotifications(ntf);
       setPlacements(plc);
+      setStudentProfiles(stu);
     } catch (err) {
       if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
         return;
@@ -267,9 +273,18 @@ export function StudentPortal({
     }
   }, [preselectedPlan, isChild, onClearPreselectedPlan]);
 
+  const activeStudentProfile =
+    studentProfiles.find((s) => s.userUid === account.uid) || studentProfiles[0] || null;
+  const assignedTeacherUid = activeStudentProfile?.assignedTeacherUid || '';
+  const assignedTeacherCard = assignedTeacherUid
+    ? displayTeachers.find(
+        (tc) => tc.linkedTeacherUid === assignedTeacherUid || tc.id === assignedTeacherUid
+      )
+    : undefined;
+
   useEffect(() => {
     if (displayTeachers.length > 0 && !bookTeacherId) {
-      setBookTeacherId(displayTeachers[0].id);
+      setBookTeacherId(assignedTeacherCard?.id || displayTeachers[0].id);
     }
     if (!bookSlotIso) {
       const d = new Date();
@@ -277,7 +292,7 @@ export function StudentPortal({
       d.setHours(d.getHours() + DEFAULT_SLOT_OFFSETS_HOURS[0]);
       setBookSlotIso(d.toISOString());
     }
-  }, [displayTeachers, bookTeacherId, bookSlotIso]);
+  }, [displayTeachers, assignedTeacherCard, bookTeacherId, bookSlotIso]);
 
   const upcomingBookings = bookings.filter((b) => b.status === 'confirmed' || b.status === 'pending');
   const nextClass = upcomingBookings[0];
@@ -339,6 +354,9 @@ export function StudentPortal({
       }
       setUpgradePrompt('live_class');
       return;
+    }
+    if (assignedTeacherCard) {
+      setBookTeacherId(assignedTeacherCard.id);
     }
     setBookModalOpen(true);
   };
@@ -438,7 +456,7 @@ export function StudentPortal({
       await createBooking({
         studentUid: account.uid,
         studentName: account.displayName,
-        teacherUid: chosenTeacher.id,
+        teacherUid: chosenTeacher.linkedTeacherUid || chosenTeacher.id,
         teacherName: chosenTeacher.displayName,
         lessonTitle: bookTopic.trim() || 'MSA Live Session',
         bookingType: bookType,
@@ -826,6 +844,61 @@ export function StudentPortal({
                   },
                 ]}
               />
+
+              {/* Assigned Educator Card */}
+              {(assignedTeacherCard || assignedTeacherUid) && (
+                <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-academy-emerald/20 bg-academy-emerald-soft/25">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {(() => {
+                      const avatar = assignedTeacherCard
+                        ? getTeacherAvatarFallback(assignedTeacherCard)
+                        : null;
+                      return avatar ? (
+                        <img
+                          src={avatar}
+                          alt={assignedTeacherCard?.displayName || 'Educator'}
+                          className="w-12 h-12 rounded-[12px] object-cover object-top border border-academy-border shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <Avatar
+                          name={assignedTeacherCard?.displayName || 'Educator'}
+                          size="md"
+                          tone="emerald"
+                        />
+                      );
+                    })()}
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-academy-emerald">
+                        {lang === 'ar' ? 'معلمك المعيّن' : 'Your Assigned Educator'}
+                      </div>
+                      <div className="text-sm sm:text-base font-semibold text-academy-navy truncate">
+                        {assignedTeacherCard
+                          ? assignedTeacherCard.displayName
+                          : lang === 'ar'
+                          ? 'تم تعيين معلمك من إدارة الأكاديمية'
+                          : 'Assigned by academy administration'}
+                      </div>
+                      {assignedTeacherCard && (
+                        <div className="text-xs text-academy-muted truncate">
+                          {lang === 'ar'
+                            ? assignedTeacherCard.titleAr
+                            : assignedTeacherCard.titleEn}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={openBookLiveModal}
+                    className="shrink-0"
+                  >
+                    <Calendar className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'حجز حصة معه' : 'Book a Class'}</span>
+                  </Button>
+                </Card>
+              )}
 
               {/* TS-007 Today's Learning Checklist & Visual Learning Path */}
               <div className="grid lg:grid-cols-12 gap-6">
@@ -1810,7 +1883,12 @@ export function StudentPortal({
           >
             {displayTeachers.map((tc) => (
               <option key={tc.id} value={tc.id}>
-                {tc.displayName} — {tc.titleEn}
+                {tc.displayName} — {lang === 'ar' ? tc.titleAr : tc.titleEn}
+                {assignedTeacherCard?.id === tc.id
+                  ? lang === 'ar'
+                    ? ' (معلمك المعيّن)'
+                    : ' (Assigned)'
+                  : ''}
               </option>
             ))}
           </Select>

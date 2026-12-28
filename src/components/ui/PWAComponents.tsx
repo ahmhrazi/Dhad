@@ -78,13 +78,13 @@ export function PWAInstallButton({
       <Modal
         open={showIOSGuide}
         onClose={() => setShowIOSGuide(false)}
-        title={lang === 'ar' ? 'تثبيت تطبيق ضَاد على آيفون وآيباد' : 'Install Dhad on iPhone / iPad'}
+        title={lang === 'ar' ? 'تثبيت تطبيق ألم على آيفون وآيباد' : 'Install alm on iPhone / iPad'}
       >
         <div className="space-y-4 text-sm text-academy-muted leading-relaxed">
           <p>
             {lang === 'ar'
-              ? 'يمكنك إضافة منصة ضَاد إلى الشاشة الرئيسية لتعمل كتطبيق مستقل سريع الاستجابة:'
-              : 'Add Dhad Academy directly to your Home Screen for a fast, full-screen app experience:'}
+              ? 'يمكنك إضافة منصة ألم إلى الشاشة الرئيسية لتعمل كتطبيق مستقل سريع الاستجابة:'
+              : 'Add alm Academy directly to your Home Screen for a fast, full-screen app experience:'}
           </p>
           <ol className="space-y-3 bg-academy-canvas border border-academy-border rounded-[16px] p-4 text-academy-navy">
             <li className="flex items-start gap-2.5">

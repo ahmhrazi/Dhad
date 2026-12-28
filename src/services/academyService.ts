@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -450,13 +451,20 @@ export async function updateChildConsent(studentId: string, consentStatus: 'gran
 export async function assignTeacherToStudent(
   actorUid: string,
   studentId: string,
-  teacherUid: string
+  teacherUid: string | null
 ): Promise<void> {
+  const normalized = teacherUid?.trim() || '';
   await updateDoc(doc(db, 'students', studentId), {
-    assignedTeacherUid: teacherUid,
+    assignedTeacherUid: normalized ? normalized : deleteField(),
     updatedAt: serverTimestamp(),
   }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `students/${studentId}`));
-  await writeAuditLog(actorUid, 'student.assign_teacher', 'student', studentId, `Assigned teacher ${teacherUid}`);
+  await writeAuditLog(
+    actorUid,
+    'student.assign_teacher',
+    'student',
+    studentId,
+    normalized ? `Assigned teacher ${normalized}` : 'Unassigned teacher'
+  );
 }
 
 /* -------------------- ENROLLMENTS & LESSON PROGRESS -------------------- */
@@ -1577,10 +1585,12 @@ export async function createTeacherAdmin(
     ageGroups?: string[];
     levels?: string[];
     avatarUrl?: string;
+    linkedTeacherUid?: string;
     status: 'active' | 'inactive';
   }
 ): Promise<string> {
   const id = genId('tch');
+  const linkedUid = data.linkedTeacherUid?.trim();
   await setDoc(
     doc(db, 'public_teachers', id),
     cleanObject({
@@ -1596,6 +1606,7 @@ export async function createTeacherAdmin(
       ageGroups: data.ageGroups?.slice(0, 5) || ['adults'],
       levels: data.levels?.slice(0, 10) || ['A1', 'A2', 'B1'],
       avatarUrl: data.avatarUrl ? data.avatarUrl.slice(0, 95000) : undefined,
+      linkedTeacherUid: linkedUid ? linkedUid.slice(0, 128) : undefined,
       status: data.status,
     })
   ).catch((err) => handleFirestoreError(err, OperationType.CREATE, `public_teachers/${id}`));
@@ -1608,6 +1619,12 @@ export async function updateTeacherAdmin(
   teacherId: string,
   data: Partial<Omit<PublicTeacher, 'id'>>
 ): Promise<void> {
+  const linkedField =
+    data.linkedTeacherUid !== undefined
+      ? data.linkedTeacherUid.trim()
+        ? data.linkedTeacherUid.trim().slice(0, 128)
+        : deleteField()
+      : undefined;
   await updateDoc(
     doc(db, 'public_teachers', teacherId),
     cleanObject({
@@ -1622,6 +1639,7 @@ export async function updateTeacherAdmin(
       ageGroups: data.ageGroups?.slice(0, 5),
       levels: data.levels?.slice(0, 10),
       avatarUrl: data.avatarUrl !== undefined ? data.avatarUrl.slice(0, 95000) : undefined,
+      linkedTeacherUid: linkedField,
       status: data.status,
     })
   ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `public_teachers/${teacherId}`));
@@ -2079,6 +2097,7 @@ export async function reviewRoleRequestAdmin(params: {
           languages: langList.length > 0 ? langList : ['Arabic'],
           ageGroups: ['kids', 'adults'],
           levels: ['Pre-A1', 'A1', 'A2'],
+          linkedTeacherUid: request.requesterUid,
           status: 'inactive',
         }),
         { merge: true }

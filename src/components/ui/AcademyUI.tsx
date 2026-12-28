@@ -19,7 +19,9 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { playArabicSpeech, stopArabicSpeech } from '@/src/lib/arabicTts';
-import dhadLogoMark from '@/src/assets/images/dad_logo_academic_1797886524711.jpg';
+
+const ALM_LOGO_SRC =
+  '/assets/aistudio/Meta_AI_981860969_1205244482414858_2114939280864144962_n_20261229_012133_c0869469.webp';
 
 /* ---------------- Toast Notification System ---------------- */
 
@@ -372,18 +374,17 @@ export function ArabicAudioButton({
 
 /* ---------------- Brand Mark ---------------- */
 
-export function AcademyLogoMark({ size = 28 }: { size?: number }) {
+export function AcademyLogoMark({ size = 34 }: { size?: number }) {
   return (
     <span
       style={{ width: size, height: size }}
       aria-hidden="true"
-      className="relative inline-flex items-center justify-center rounded-[24%] bg-[#14243A] overflow-hidden shrink-0 shadow-[0_1px_2px_rgba(20,36,58,0.12)]"
+      className="relative inline-flex items-center justify-center rounded-[22%] bg-[#FBF3DF] border border-[#E6DAC0] overflow-hidden shrink-0 shadow-[0_1px_3px_rgba(62,103,68,0.14)]"
     >
       <img
-        src={dhadLogoMark}
+        src={ALM_LOGO_SRC}
         alt=""
-        referrerPolicy="no-referrer"
-        className="w-full h-full object-cover scale-[1.58] select-none pointer-events-none"
+        className="w-full h-full object-contain p-[2px] select-none pointer-events-none"
       />
     </span>
   );

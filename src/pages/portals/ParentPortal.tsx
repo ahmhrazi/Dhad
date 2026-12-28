@@ -12,7 +12,7 @@ import {
   updateChildConsent,
 } from '@/src/services/academyService';
 import { CheckoutModal } from '@/src/components/billing/CheckoutModal';
-import { SEED_PLANS } from '@/src/data/seedCatalog';
+import { getTeacherAvatarFallback, SEED_PLANS, SEED_PUBLIC_TEACHERS } from '@/src/data/seedCatalog';
 import {
   CEFR_LEVELS,
   childProfileInputSchema,
@@ -22,6 +22,7 @@ import {
   type Order,
   type Plan,
   type PortalView,
+  type PublicTeacher,
   type StudentProfile,
   type UserAccount,
 } from '@/src/types/academy';
@@ -50,6 +51,7 @@ import { DataTable } from '@/src/components/ui/DataTable';
 interface ParentPortalProps {
   account: UserAccount;
   plans: Plan[];
+  teachers: PublicTeacher[];
   isAdmin: boolean;
   activePortal: PortalView;
   onSwitchPortal: (next: PortalView) => void;
@@ -60,6 +62,7 @@ interface ParentPortalProps {
 export function ParentPortal({
   account,
   plans,
+  teachers,
   isAdmin,
   activePortal,
   onSwitchPortal,
@@ -86,6 +89,7 @@ export function ParentPortal({
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
 
   const displayPlans = plans.length > 0 ? plans : SEED_PLANS;
+  const displayTeachers = teachers.length > 0 ? teachers : SEED_PUBLIC_TEACHERS;
 
   const loadData = useCallback(async () => {
     if (!auth.currentUser || auth.currentUser.uid !== account.uid) {
@@ -324,14 +328,72 @@ export function ParentPortal({
                   ]}
                 />
 
-                <Card className="space-y-2">
-                  <div className="text-xs font-medium text-academy-subtle">
-                    {lang === 'ar' ? 'الهدف التعليمي' : 'Learning Goal'}
-                  </div>
-                  <p className="text-sm text-academy-navy leading-relaxed">
-                    {activeChild.learningGoal}
-                  </p>
-                </Card>
+                <div className="grid md:grid-cols-2 gap-4">
+                  <Card className="space-y-2">
+                    <div className="text-xs font-medium text-academy-subtle">
+                      {lang === 'ar' ? 'الهدف التعليمي' : 'Learning Goal'}
+                    </div>
+                    <p className="text-sm text-academy-navy leading-relaxed">
+                      {activeChild.learningGoal}
+                    </p>
+                  </Card>
+
+                  <Card className="space-y-2">
+                    <div className="text-xs font-medium text-academy-subtle">
+                      {lang === 'ar' ? 'المعلم المعيّن للطفل' : 'Assigned Educator'}
+                    </div>
+                    {(() => {
+                      const assignedUid = activeChild.assignedTeacherUid || '';
+                      const assignedCard = assignedUid
+                        ? displayTeachers.find(
+                            (tc) => tc.linkedTeacherUid === assignedUid || tc.id === assignedUid
+                          )
+                        : undefined;
+                      if (!assignedUid) {
+                        return (
+                          <p className="text-sm text-academy-muted leading-relaxed">
+                            {lang === 'ar'
+                              ? 'بانتظار تعيين معلم من إدارة الأكاديمية.'
+                              : 'Pending educator assignment by academy administration.'}
+                          </p>
+                        );
+                      }
+                      const avatar = assignedCard ? getTeacherAvatarFallback(assignedCard) : null;
+                      return (
+                        <div className="flex items-center gap-3 pt-0.5">
+                          {avatar ? (
+                            <img
+                              src={avatar}
+                              alt={assignedCard?.displayName || 'Educator'}
+                              className="w-10 h-10 rounded-[10px] object-cover object-top border border-academy-border shrink-0"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <Avatar
+                              name={assignedCard?.displayName || 'Educator'}
+                              size="sm"
+                              tone="emerald"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-academy-navy truncate">
+                              {assignedCard
+                                ? assignedCard.displayName
+                                : lang === 'ar'
+                                ? 'معلم معيّن من الإدارة'
+                                : 'Educator assigned'}
+                            </div>
+                            {assignedCard && (
+                              <div className="text-xs text-academy-subtle truncate">
+                                {lang === 'ar' ? assignedCard.titleAr : assignedCard.titleEn}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </Card>
+                </div>
               </div>
             ) : null)}
 

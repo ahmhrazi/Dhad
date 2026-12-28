@@ -705,7 +705,7 @@ export function PublicLandingPage({
               href="#top"
               className="flex items-center gap-2.5 shrink-0 whitespace-nowrap focus-visible:rounded-lg"
             >
-              <AcademyLogoMark size={34} />
+              <AcademyLogoMark size={40} />
               <span
                 className={`font-display-editorial font-bold text-xl leading-none transition-colors ${
                   headerScrolled ? 'text-abc-green-dark' : 'text-white'
@@ -985,8 +985,8 @@ export function PublicLandingPage({
               className="text-sm sm:text-base font-medium tracking-wide text-abc-gold-bright"
             >
               {isAr
-                ? 'أكاديمية ضَاد · تعلّم العربية ولغة القرآن لجميع الأعمار'
-                : 'Dhad Academy · Arabic & Quranic Foundations for All Ages'}
+                ? 'أكاديمية ألم · تعلّم العربية ولغة القرآن لجميع الأعمار'
+                : 'alm Academy · Arabic & Quranic Foundations for All Ages'}
             </motion.p>
 
             <div className="overflow-hidden">
@@ -1388,7 +1388,7 @@ export function PublicLandingPage({
               <EditorialReveal className="lg:col-span-6 space-y-8">
                 <div className="space-y-3">
                   <p className="text-sm font-semibold text-abc-green-deep">
-                    {isAr ? 'ماذا يتعلّم الطالب؟' : 'Why Learn With Dhad'}
+                    {isAr ? 'ماذا يتعلّم الطالب؟' : 'Why Learn With alm'}
                   </p>
                   <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal leading-tight">
                     {isAr
@@ -1614,15 +1614,15 @@ export function PublicLandingPage({
             <div className="grid sm:grid-cols-2 lg:grid-cols-12 gap-10">
               <div className="lg:col-span-5 space-y-3.5">
                 <div className="flex items-center gap-2.5">
-                  <AcademyLogoMark size={30} />
+                  <AcademyLogoMark size={38} />
                   <span className="font-display-editorial text-xl font-bold text-white">
                     {t.brandName}
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-white/85 leading-relaxed max-w-sm">
                   {isAr
-                    ? 'أكاديمية ضَاد لتعليم اللغة العربية الفصحى لجميع الأعمار عبر حصص فردية مباشرة ومناهج واضحة.'
-                    : 'Dhad Academy brings Modern Standard Arabic to life for children and adults through live 1:1 lessons.'}
+                    ? 'أكاديمية ألم لتعليم اللغة العربية الفصحى لجميع الأعمار عبر حصص فردية مباشرة ومناهج واضحة.'
+                    : 'alm Academy brings Modern Standard Arabic to life for children and adults through live 1:1 lessons.'}
                 </p>
                 <a
                   href="mailto:abumahdi.harazi@gmail.com"

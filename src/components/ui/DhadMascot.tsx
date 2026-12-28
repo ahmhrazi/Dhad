@@ -33,14 +33,14 @@ interface DhadMascotProps {
 }
 
 /**
- * Official Dhad (ضَاد) mascot avatar — the friendly Desert Fennec Fox.
+ * Official Alm (ألم) mascot avatar — the friendly Desert Fennec Fox.
  * Uses mix-blend-multiply on light/cream backgrounds for 'wave' and 'celebrate'
  * cutout poses so the mascot sits seamlessly on the page surface.
  */
 export function DhadMascot({
   size = 'md',
   variant = 'wave',
-  alt = 'Dhad official mascot — friendly desert fennec fox',
+  alt = 'Alm official mascot — friendly desert fennec fox',
   framed = false,
   floating = false,
   className = '',
@@ -90,7 +90,7 @@ interface DhadMascotBannerProps {
 }
 
 /**
- * Playful companion card featuring the official Dhad fox and a warm speech bubble.
+ * Playful companion card featuring the official Alm fox and a warm speech bubble.
  */
 export function DhadMascotBanner({
   message,

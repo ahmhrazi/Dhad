@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'abumahdi.harazi@gmail.com';
-export const DEFAULT_FROM_ADDRESS = 'Dhad Academy <onboarding@resend.dev>';
+export const DEFAULT_FROM_ADDRESS = 'alm Academy <onboarding@resend.dev>';
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'theta-eon-427618-p6';
 const GOOGLE_CERTS_URL =

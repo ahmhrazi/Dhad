@@ -767,9 +767,9 @@ export const SEED_TESTIMONIALS: Omit<Testimonial, 'createdAt' | 'updatedAt'>[] =
     roleEn: 'B2 Adult Track Learner · Toronto',
     roleAr: 'متعلمة في مسار البالغين B2 · تورونتو',
     quoteEn:
-      'Most platforms jump between dialects without structure. Dhad treats Modern Standard Arabic like a serious academic discipline—with versioned syllabi, thoughtful human corrections, and clear English explanations.',
+      'Most platforms jump between dialects without structure. alm treats Modern Standard Arabic like a serious academic discipline—with versioned syllabi, thoughtful human corrections, and clear English explanations.',
     quoteAr:
-      'تخلط معظم التطبيقات بين العاميات بلا منهجية واضحة. أمّا منصة ضَاد فتتعامل مع الفصحى كمسار أكاديمي رصين، بمناهج متدرجة وتصحيح شخصي من المعلم وشرح إنجليزي سلس.',
+      'تخلط معظم التطبيقات بين العاميات بلا منهجية واضحة. أمّا منصة ألم فتتعامل مع الفصحى كمسار أكاديمي رصين، بمناهج متدرجة وتصحيح شخصي من المعلم وشرح إنجليزي سلس.',
     location: 'Toronto, Canada',
     rating: 5,
     featured: false,

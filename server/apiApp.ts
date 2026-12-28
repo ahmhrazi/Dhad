@@ -22,7 +22,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'abumahdi.harazi@gmail.com';
-const DEFAULT_FROM_ADDRESS = 'Dhad Academy <onboarding@resend.dev>';
+const DEFAULT_FROM_ADDRESS = 'alm Academy <onboarding@resend.dev>';
 
 function loadFirebaseProjectId(overrideProjectId?: string): string | null {
   const envProjectId = (process.env.FIREBASE_PROJECT_ID || overrideProjectId || '').trim();

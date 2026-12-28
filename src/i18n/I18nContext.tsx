@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { InterfaceLanguage } from '@/src/types/academy';
 
 const en = {
-  brandName: 'Dhad',
+  brandName: 'alm',
   brandSubtitle: 'Arabic Made Effortless · Built for Kids & Families',
   navPrograms: 'Programs',
   navMethodology: 'Methodology',
@@ -55,7 +55,7 @@ const en = {
   verifyLead: 'Enter an official verification code (try GAA-2026-A1-001 after seeding) to confirm authenticity.',
   verifyButton: 'Verify Code',
   faqTitle: 'Frequently Asked Questions',
-  footerRights: 'Dhad — Arabic Made Effortless',
+  footerRights: 'alm — Arabic Made Effortless',
   footerPrivacy: 'Privacy & Data Policy',
   footerChildSafety: 'Child Safety Controls',
   footerTerms: 'Terms of Enrollment',
@@ -81,7 +81,7 @@ const en = {
 };
 
 const ar: typeof en = {
-  brandName: 'ضَاد',
+  brandName: 'ألم',
   brandSubtitle: 'العربية بكل سهولة · مصممة للأطفال والعائلات',
   navPrograms: 'البرامج',
   navMethodology: 'المنهجية',
@@ -134,7 +134,7 @@ const ar: typeof en = {
   verifyLead: 'أدخل رمز التحقق الرسمي (جرّب GAA-2026-A1-001 بعد تهيئة البيانات) للتأكد من صحة الشهادة.',
   verifyButton: 'تحقق من الرمز',
   faqTitle: 'الأسئلة الشائعة',
-  footerRights: 'ضَاد — العربية بكل سهولة',
+  footerRights: 'ألم — العربية بكل سهولة',
   footerPrivacy: 'سياسة الخصوصية والبيانات',
   footerChildSafety: 'ضوابط حماية الأطفال',
   footerTerms: 'شروط التسجيل',

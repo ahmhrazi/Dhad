@@ -30,11 +30,11 @@ export function SandboxClassroomModal({
   const [penColor, setPenColor] = useState('#14243A');
   const [activeStage, setActiveStage] = useState<'video' | 'whiteboard'>('video');
   const [notes, setNotes] = useState(
-    'السَّلَامُ عَلَيْكُمْ — أهلاً بك في حصة ضَاد المباشرة.\n\nملاحظات الدرس:\n- التدريب على القراءة بالتشكيل\n- تكوين ٣ جمل بسيطة'
+    'السَّلَامُ عَلَيْكُمْ — أهلاً بك في حصة ألم المباشرة.\n\nملاحظات الدرس:\n- التدريب على القراءة بالتشكيل\n- تكوين ٣ جمل بسيطة'
   );
   const [seconds, setSeconds] = useState(0);
 
-  const roomCode = booking?.sessionRoomCode || (booking ? `DHAD-${booking.id.slice(-8).toUpperCase()}` : 'DHAD-LIVE');
+  const roomCode = booking?.sessionRoomCode || (booking ? `ALM-${booking.id.slice(-8).toUpperCase()}` : 'ALM-LIVE');
   const jitsiDomain = videoProvider.getDomain();
 
   const embedUrl = useMemo(
@@ -115,7 +115,7 @@ export function SandboxClassroomModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={booking.lessonTitle || 'Dhad Live Session'}
+      aria-label={booking.lessonTitle || 'alm Live Session'}
       className="fixed inset-0 z-50 bg-academy-navy/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5"
     >
       <div className="animate-gaa-in w-full max-w-6xl bg-academy-surface rounded-[22px] overflow-hidden shadow-[var(--shadow-overlay)] border border-academy-border flex flex-col max-h-[95vh]">
@@ -123,10 +123,10 @@ export function SandboxClassroomModal({
         <div className="bg-academy-navy text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[11px] text-academy-gold font-mono tabular-nums">
-              {lang === 'ar' ? 'فصل ضَاد المباشر · Jitsi' : 'Dhad Live Classroom · Jitsi'} · {roomCode} · {mins}:{secs}
+              {lang === 'ar' ? 'فصل ألم المباشر · Jitsi' : 'alm Live Classroom · Jitsi'} · {roomCode} · {mins}:{secs}
             </div>
             <h2 className="text-sm sm:text-base font-semibold truncate">
-              {booking.lessonTitle || (lang === 'ar' ? 'حصة عربية مباشرة' : 'Dhad Live Arabic Session')}
+              {booking.lessonTitle || (lang === 'ar' ? 'حصة عربية مباشرة' : 'alm Live Arabic Session')}
             </h2>
           </div>
 

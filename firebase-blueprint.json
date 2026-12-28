@@ -139,6 +139,7 @@
         "ageGroups": { "type": "array" },
         "levels": { "type": "array" },
         "avatarUrl": { "type": "string", "maxLength": 95000 },
+        "linkedTeacherUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
         "status": { "type": "string", "enum": ["active", "inactive"] }
       },
       "required": ["id", "displayName", "titleEn", "titleAr", "status"]

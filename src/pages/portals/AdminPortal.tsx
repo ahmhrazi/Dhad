@@ -33,6 +33,7 @@ import {
 } from '@/src/lib/adapters';
 import { getTeacherAvatarFallback } from '@/src/data/seedCatalog';
 import {
+  assignTeacherToStudent,
   createCourseAdmin,
   createLessonAdmin,
   createPlanAdmin,
@@ -211,7 +212,7 @@ export function AdminPortal({
   const canReadAudit = hasPermission(account.role, 'audit.read', isBootstrappedAdmin);
   const [tab, setTab] = useState('overview');
   const [curriculumSubTab, setCurriculumSubTab] = useState<'programs' | 'courses' | 'lessons'>('programs');
-  const [usersSubTab, setUsersSubTab] = useState<'directory' | 'requests'>('directory');
+  const [usersSubTab, setUsersSubTab] = useState<'directory' | 'requests' | 'assignments'>('directory');
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
 
@@ -221,6 +222,8 @@ export function AdminPortal({
   const [autoCreateTeacherMap, setAutoCreateTeacherMap] = useState<Record<string, boolean>>({});
   const [reviewingRequestId, setReviewingRequestId] = useState<string | null>(null);
   const [students, setStudents] = useState<StudentProfile[]>([]);
+  const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, string>>({});
+  const [assigningStudentId, setAssigningStudentId] = useState<string | null>(null);
   const [certs, setCerts] = useState<PublicCertificate[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -1021,6 +1024,28 @@ export function AdminPortal({
                 <div className="text-xs text-academy-subtle truncate">
                   {lang === 'ar' ? tc.titleAr : tc.titleEn}
                 </div>
+                {(() => {
+                  const linked = tc.linkedTeacherUid
+                    ? users.find((u) => u.uid === tc.linkedTeacherUid)
+                    : undefined;
+                  return (
+                    <div className="pt-0.5 text-[11px] truncate">
+                      {linked ? (
+                        <span className="text-academy-emerald font-medium">
+                          {lang === 'ar' ? `مرتبط بـ: ${linked.displayName}` : `Linked: ${linked.displayName}`}
+                        </span>
+                      ) : tc.linkedTeacherUid ? (
+                        <span className="text-academy-emerald font-mono">
+                          {lang === 'ar' ? 'مرتبط بحساب' : 'Linked account'}
+                        </span>
+                      ) : (
+                        <span className="text-academy-subtle">
+                          {lang === 'ar' ? 'غير مرتبط بحساب معلم' : 'Not linked to login'}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           );
@@ -2302,6 +2327,11 @@ export function AdminPortal({
                     count: users.length,
                   },
                   {
+                    id: 'assignments',
+                    label: lang === 'ar' ? 'ربط الطلاب بالمعلمين' : 'Teacher Assignments',
+                    count: students.length,
+                  },
+                  {
                     id: 'requests',
                     label: lang === 'ar' ? 'طلبات الانضمام' : 'Join Requests',
                     count: roleRequests.filter((r) => r.status === 'pending').length,
@@ -2309,7 +2339,200 @@ export function AdminPortal({
                 ]}
               />
 
-              {usersSubTab === 'directory' ? (
+              {usersSubTab === 'assignments' ? (
+                (() => {
+                  const teacherAccounts = users.filter((u) => u.role === 'teacher');
+                  return (
+                    <div className="space-y-4">
+                      {teacherAccounts.length === 0 && (
+                        <Card className="bg-academy-gold/10 border-academy-gold/30">
+                          <p className="text-xs sm:text-sm text-academy-navy leading-relaxed">
+                            {lang === 'ar'
+                              ? 'لا توجد حسابات معلمين حالياً. قم بترقية مستخدم إلى دور «معلم» من تبويب المستخدمين والأدوار أو اعتمد طلب انضمام معلم لتتمكن من ربط الطلاب به.'
+                              : 'No active teacher accounts yet. Promote a user to the Teacher role under Users Directory or approve a Join Request to assign students.'}
+                          </p>
+                        </Card>
+                      )}
+                      {students.length === 0 ? (
+                        <EmptyState
+                          icon={<Users className="w-5 h-5" />}
+                          title={lang === 'ar' ? 'لا توجد ملفات طلاب بعد' : 'No student profiles yet'}
+                          description={
+                            lang === 'ar'
+                              ? 'بمجرد تسجيل الطلاب أو إضافة الأطفال من حسابات أولياء الأمور، ستظهر ملفاتهم هنا لربطهم بالمعلمين.'
+                              : 'Once learners or parent-linked children complete onboarding, they will appear here for teacher assignment.'
+                          }
+                        />
+                      ) : (
+                        <Card padding="none" className="overflow-hidden">
+                          <div className="px-5 py-4 border-b border-academy-border flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h3 className="text-sm font-semibold text-academy-navy">
+                                {lang === 'ar'
+                                  ? 'توزيع وربط الطلاب بالمعلمين'
+                                  : 'Assign Students to Teachers'}
+                              </h3>
+                              <p className="text-xs text-academy-subtle mt-0.5">
+                                {lang === 'ar'
+                                  ? 'يظهر الطالب مباشرة في بوابة المعلم المعيّن وتصل الحجوزات لحسابه الحقيقي.'
+                                  : 'Assigned students immediately appear in the selected educator’s portal and live bookings route directly to them.'}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="divide-y divide-academy-border">
+                            {students.map((stu) => {
+                              const currentTeacherUid = stu.assignedTeacherUid || '';
+                              const draftTeacherUid =
+                                assignmentDrafts[stu.id] !== undefined
+                                  ? assignmentDrafts[stu.id]
+                                  : currentTeacherUid;
+                              const isDirty = draftTeacherUid !== currentTeacherUid;
+                              const isSaving = assigningStudentId === stu.id;
+                              const assignedAccount = currentTeacherUid
+                                ? teacherAccounts.find((t) => t.uid === currentTeacherUid) ||
+                                  users.find((u) => u.uid === currentTeacherUid)
+                                : undefined;
+
+                              return (
+                                <div
+                                  key={stu.id}
+                                  className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <Avatar name={stu.displayName} size="sm" tone="emerald" />
+                                    <div className="min-w-0">
+                                      <div className="font-semibold text-sm text-academy-navy truncate">
+                                        {stu.displayName}
+                                      </div>
+                                      <div className="text-xs text-academy-subtle flex flex-wrap items-center gap-2 mt-0.5">
+                                        <span className="font-mono">
+                                          {stu.studentCode || stu.id.slice(0, 8)}
+                                        </span>
+                                        <span>·</span>
+                                        <span>
+                                          {stu.studentType === 'child'
+                                            ? lang === 'ar'
+                                              ? 'طفل'
+                                              : 'Child'
+                                            : lang === 'ar'
+                                            ? 'بالغ'
+                                            : 'Adult'}
+                                        </span>
+                                        <span>·</span>
+                                        <span className="font-mono">CEFR {stu.currentLevel}</span>
+                                      </div>
+                                      <div className="pt-1">
+                                        <StatusText
+                                          tone={currentTeacherUid ? 'success' : 'neutral'}
+                                          label={
+                                            currentTeacherUid
+                                              ? assignedAccount
+                                                ? lang === 'ar'
+                                                  ? `المعلم الحالي: ${assignedAccount.displayName}`
+                                                  : `Assigned: ${assignedAccount.displayName}`
+                                                : lang === 'ar'
+                                                ? 'مرتبط بحساب معلم'
+                                                : 'Assigned to teacher'
+                                              : lang === 'ar'
+                                              ? 'غير معيّن بعد'
+                                              : 'Unassigned'
+                                          }
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-col sm:flex-row sm:items-end gap-2 w-full lg:w-auto lg:min-w-[360px]">
+                                    <div className="flex-1 min-w-0">
+                                      <Select
+                                        value={draftTeacherUid}
+                                        onChange={(e) =>
+                                          setAssignmentDrafts((prev) => ({
+                                            ...prev,
+                                            [stu.id]: e.target.value,
+                                          }))
+                                        }
+                                        aria-label={
+                                          lang === 'ar'
+                                            ? `اختيار معلم للطالب ${stu.displayName}`
+                                            : `Select teacher for ${stu.displayName}`
+                                        }
+                                      >
+                                        <option value="">
+                                          {lang === 'ar' ? '— بدون تعيين —' : '— Unassigned —'}
+                                        </option>
+                                        {teacherAccounts.map((tc) => (
+                                          <option key={tc.uid} value={tc.uid}>
+                                            {tc.displayName} — {tc.email}
+                                          </option>
+                                        ))}
+                                        {currentTeacherUid &&
+                                          !teacherAccounts.some((tc) => tc.uid === currentTeacherUid) && (
+                                            <option value={currentTeacherUid}>
+                                              {assignedAccount?.displayName || currentTeacherUid}
+                                            </option>
+                                          )}
+                                      </Select>
+                                    </div>
+                                    <Button
+                                      size="sm"
+                                      variant={isDirty ? 'primary' : 'outline'}
+                                      disabled={!isDirty || isSaving}
+                                      onClick={async () => {
+                                        setAssigningStudentId(stu.id);
+                                        try {
+                                          await assignTeacherToStudent(
+                                            account.uid,
+                                            stu.id,
+                                            draftTeacherUid || null
+                                          );
+                                          await refreshAll();
+                                          setAssignmentDrafts((prev) => {
+                                            const next = { ...prev };
+                                            delete next[stu.id];
+                                            return next;
+                                          });
+                                          notify(
+                                            draftTeacherUid
+                                              ? lang === 'ar'
+                                                ? `تم ربط ${stu.displayName} بالمعلم بنجاح.`
+                                                : `Assigned teacher to ${stu.displayName}.`
+                                              : lang === 'ar'
+                                              ? `تم إلغاء تعيين المعلم لـ ${stu.displayName}.`
+                                              : `Unassigned teacher from ${stu.displayName}.`,
+                                            'success'
+                                          );
+                                        } catch {
+                                          notify(
+                                            lang === 'ar'
+                                              ? 'تعذر حفظ تعيين المعلم.'
+                                              : 'Failed to update teacher assignment.',
+                                            'error'
+                                          );
+                                        } finally {
+                                          setAssigningStudentId(null);
+                                        }
+                                      }}
+                                    >
+                                      {isSaving
+                                        ? lang === 'ar'
+                                          ? 'جاري الحفظ…'
+                                          : 'Saving…'
+                                        : lang === 'ar'
+                                        ? 'حفظ'
+                                        : 'Save'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </Card>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : usersSubTab === 'directory' ? (
                 <DataTable
                   rows={users}
                   columns={userColumns}
@@ -2445,8 +2668,8 @@ export function AdminPortal({
                               }
                               placeholder={
                                 lang === 'ar'
-                                  ? 'مثال: أهلاً بك في فريق ضَاد!'
-                                  : 'e.g., Welcome to the Dhad team!'
+                                  ? 'مثال: أهلاً بك في فريق ألم!'
+                                  : 'e.g., Welcome to the alm team!'
                               }
                             />
                             {isTeacher && (
@@ -2744,6 +2967,7 @@ export function AdminPortal({
           setEditingTeacher(null);
         }}
         editing={editingTeacher}
+        teacherAccounts={users.filter((u) => u.role === 'teacher')}
         onSubmit={handleTeacherSubmit}
       />
 

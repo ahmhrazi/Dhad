@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  /* Dhad Kids-First Storybook + Trusted Academic Palette */
+  /* Alm (ألم) Kids-First Storybook + Trusted Academic Palette */
   --color-academy-navy: #14243A;
   --color-academy-navy-light: #1E324E;
-  --color-academy-emerald: #138572;
-  --color-academy-emerald-light: #1FA58F;
-  --color-academy-emerald-hover: #0F6B5C;
-  --color-academy-gold: #E5A024;
-  --color-academy-gold-soft: #FFF4D6;
+  --color-academy-emerald: #3E6744;
+  --color-academy-emerald-light: #4D7E54;
+  --color-academy-emerald-hover: #2E4F33;
+  --color-academy-gold: #DAA11D;
+  --color-academy-gold-soft: #FBF3DF;
   --color-academy-coral: #EF6F5E;
   --color-academy-coral-soft: #FFECE8;
   --color-academy-sky: #2D8BC9;
@@ -42,13 +42,13 @@
   --color-abc-sage-soft: #F1F7EE;
   --color-abc-sage-mist: #F7FAF5;
   --color-abc-sage-border: #D9E6D3;
-  --color-abc-green-deep: #3D6E35;
-  --color-abc-green-dark: #2C5026;
+  --color-abc-green-deep: #3E6744;
+  --color-abc-green-dark: #2E4F33;
   --color-abc-olive: #6F7523;
   --color-abc-olive-soft: #F4F5E6;
-  --color-abc-footer: #55724D;
-  --color-abc-gold: #E6BE29;
-  --color-abc-gold-bright: #F2D33B;
+  --color-abc-footer: #3E6744;
+  --color-abc-gold: #DAA11D;
+  --color-abc-gold-bright: #E8BA42;
   --color-abc-charcoal: #2F352D;
   --color-abc-muted: #586155;
 

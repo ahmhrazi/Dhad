@@ -383,7 +383,7 @@ function AcademyAppShell() {
     return (
       <div className="min-h-screen bg-academy-canvas flex flex-col items-center justify-center gap-3 px-4">
         <DhadMascot size="lg" floating />
-        <div className="text-sm text-academy-navy font-semibold">Loading Dhad…</div>
+        <div className="text-sm text-academy-navy font-semibold">Loading alm…</div>
       </div>
     );
   }
@@ -464,6 +464,7 @@ function AcademyAppShell() {
         <ParentPortal
           account={account}
           plans={plans}
+          teachers={teachers}
           isAdmin={isAdmin}
           activePortal={view}
           onSwitchPortal={handleSwitchPortal}

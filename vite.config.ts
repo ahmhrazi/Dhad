@@ -13,6 +13,7 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.png',
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -21,12 +22,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Dhad — Arabic Made Effortless | ضَاد',
-          short_name: 'ضَاد | Dhad',
+          name: 'alm — Arabic Made Effortless | ألم',
+          short_name: 'ألم | alm',
           description:
             'Global Modern Standard Arabic academy platform for children and adults with structured CEFR lessons, interactive speech & handwriting tracing, and live classes.',
-          theme_color: '#14243A',
-          background_color: '#F7F7F3',
+          theme_color: '#3E6744',
+          background_color: '#FBF3DF',
           display: 'standalone',
           start_url: '/',
           scope: '/',

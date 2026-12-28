@@ -34,11 +34,11 @@ function formatDate(iso, lang) {
 function wrapLayout(params) {
     const dir = params.lang === 'ar' ? 'rtl' : 'ltr';
     const align = params.lang === 'ar' ? 'right' : 'left';
-    const brand = params.lang === 'ar' ? 'ضَاد' : 'Dhad';
+    const brand = params.lang === 'ar' ? 'ألم' : 'alm';
     const tagline = params.lang === 'ar' ? 'العربية بكل سهولة' : 'Arabic Made Effortless';
     const footerNote = params.lang === 'ar'
-        ? 'هذه رسالة تلقائية من منصة ضَاد لتعليم اللغة العربية. لأي استفسار راسلنا على:'
-        : 'This is an automated message from Dhad Arabic Academy. For help, contact:';
+        ? 'هذه رسالة تلقائية من منصة ألم لتعليم اللغة العربية. لأي استفسار راسلنا على:'
+        : 'This is an automated message from alm Arabic Academy. For help, contact:';
     const ctaHtml = params.ctaLabel && params.ctaUrl
         ? `<div style="margin: 28px 0 8px;">
            <a href="${escapeHtml(params.ctaUrl)}" style="display:inline-block;background:#0F6A5B;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 26px;border-radius:12px;">
@@ -96,21 +96,21 @@ function wrapLayout(params) {
 }
 export function renderEmailTemplate(payload) {
     const isAr = payload.lang === 'ar';
-    const name = escapeHtml(payload.recipientName?.trim() || (isAr ? 'صديق ضَاد' : 'Dhad Learner'));
+    const name = escapeHtml(payload.recipientName?.trim() || (isAr ? 'صديق ألم' : 'alm Learner'));
     const rawAppUrl = safeHttpsUrl(payload.appUrl);
     const rawRoomUrl = safeHttpsUrl(payload.roomUrl);
     switch (payload.template) {
         case 'welcome': {
-            const subject = isAr ? 'أهلاً بك في منصة ضَاد! 🌟' : 'Welcome to Dhad Arabic Academy!';
+            const subject = isAr ? 'أهلاً بك في منصة ألم! 🌟' : 'Welcome to alm Arabic Academy!';
             const heading = isAr ? `مرحباً ${name}، رحلتك مع العربية بدأت!` : `Welcome ${name}, your Arabic journey begins!`;
             const bodyHtml = isAr
-                ? `<p style="margin:0 0 12px;">يسعدنا انضمامك إلى منصة <strong>ضَاد — العربية بكل سهولة</strong>.</p>
+                ? `<p style="margin:0 0 12px;">يسعدنا انضمامك إلى منصة <strong>ألم — العربية بكل سهولة</strong>.</p>
            <p style="margin:0;">يمكنك الآن تحديد مستواك، استكشاف الدروس التفاعلية، وحجز حصتك المباشرة الأولى بكل سهولة.</p>`
-                : `<p style="margin:0 0 12px;">We are delighted to welcome you to <strong>Dhad — Arabic Made Effortless</strong>.</p>
+                : `<p style="margin:0 0 12px;">We are delighted to welcome you to <strong>alm — Arabic Made Effortless</strong>.</p>
            <p style="margin:0;">You can now take your placement check, explore interactive lessons, and book your first live session.</p>`;
             const text = isAr
-                ? `مرحباً ${payload.recipientName || ''}، أهلاً بك في منصة ضَاد! رحلتك مع العربية بدأت.`
-                : `Welcome ${payload.recipientName || ''} to Dhad Arabic Academy!`;
+                ? `مرحباً ${payload.recipientName || ''}، أهلاً بك في منصة ألم! رحلتك مع العربية بدأت.`
+                : `Welcome ${payload.recipientName || ''} to alm Arabic Academy!`;
             return {
                 subject,
                 text,
@@ -126,11 +126,11 @@ export function renderEmailTemplate(payload) {
         }
         case 'booking_confirmed': {
             const lesson = escapeHtml(payload.lessonTitle || (isAr ? 'حصة عربية مباشرة' : 'Live Arabic Session'));
-            const teacher = escapeHtml(payload.teacherName || (isAr ? 'معلم ضَاد' : 'Dhad Educator'));
+            const teacher = escapeHtml(payload.teacherName || (isAr ? 'معلم ألم' : 'alm Educator'));
             const when = escapeHtml(formatDate(payload.startAtIso, payload.lang));
             const subject = isAr
-                ? `تأكيد حجز الحصة المباشرة: ${payload.lessonTitle || 'ضَاد'}`
-                : `Live Class Confirmed: ${payload.lessonTitle || 'Dhad Session'}`;
+                ? `تأكيد حجز الحصة المباشرة: ${payload.lessonTitle || 'ألم'}`
+                : `Live Class Confirmed: ${payload.lessonTitle || 'alm Session'}`;
             const heading = isAr ? 'تم تأكيد حجز حصتك المباشرة 🎉' : 'Your live session is confirmed';
             const bodyHtml = isAr
                 ? `<p style="margin:0 0 14px;">مرحباً ${name}، تم تأكيد موعد حصتك بنجاح:</p>
@@ -172,7 +172,7 @@ export function renderEmailTemplate(payload) {
         case 'assignment_graded': {
             const title = escapeHtml(payload.assignmentTitle || (isAr ? 'الواجب الدراسي' : 'Assignment'));
             const gradeText = typeof payload.grade === 'number' ? `${Math.round(payload.grade)} / 100` : '';
-            const subject = isAr ? 'تم تقييم واجبك في ضَاد ✅' : 'Your assignment has been graded';
+            const subject = isAr ? 'تم تقييم واجبك في ألم ✅' : 'Your assignment has been graded';
             const heading = isAr ? 'أحسنت! وصلت نتيجة واجبك' : 'Your feedback is ready';
             const bodyHtml = isAr
                 ? `<p style="margin:0 0 12px;">مرحباً ${name}، راجع المعلم واجبك <strong>${title}</strong>.</p>
@@ -198,7 +198,7 @@ export function renderEmailTemplate(payload) {
             };
         }
         case 'receipt': {
-            const plan = escapeHtml(payload.planName || (isAr ? 'باقة ضَاد' : 'Dhad Plan'));
+            const plan = escapeHtml(payload.planName || (isAr ? 'باقة ألم' : 'alm Plan'));
             const orderNum = escapeHtml(payload.orderNumber || '—');
             const refLine = payload.paymentRef ? escapeHtml(payload.paymentRef) : '';
             const total = typeof payload.totalUsd === 'number' ? `$${payload.totalUsd.toFixed(2)} USD` : '—';
@@ -216,8 +216,8 @@ export function renderEmailTemplate(payload) {
                         ? 'Sandbox Evaluation'
                         : 'Online Card Payment';
             const subject = isAr
-                ? `إيصال الطلب ${payload.orderNumber || ''} — ضَاد`
-                : `Receipt ${payload.orderNumber || ''} — Dhad`;
+                ? `إيصال الطلب ${payload.orderNumber || ''} — ألم`
+                : `Receipt ${payload.orderNumber || ''} — alm`;
             const heading = isAr
                 ? isBank
                     ? 'تم استلام طلب التحويل وهو قيد المراجعة'
@@ -270,17 +270,17 @@ export function renderEmailTemplate(payload) {
         }
         case 'payment_status': {
             const approved = payload.decision === 'approved';
-            const plan = escapeHtml(payload.planName || (isAr ? 'باقة ضَاد' : 'Dhad Plan'));
+            const plan = escapeHtml(payload.planName || (isAr ? 'باقة ألم' : 'alm Plan'));
             const orderNum = escapeHtml(payload.orderNumber || '—');
             const total = typeof payload.totalUsd === 'number' ? `$${payload.totalUsd.toFixed(2)} USD` : '—';
             const note = payload.adminNote?.trim() ? escapeHtml(payload.adminNote.trim()) : '';
             const subject = approved
                 ? isAr
-                    ? `تم تأكيد الدفع وتفعيل اشتراكك (${payload.orderNumber || ''}) — ضَاد 🎉`
-                    : `Payment confirmed & access activated (${payload.orderNumber || ''}) — Dhad`
+                    ? `تم تأكيد الدفع وتفعيل اشتراكك (${payload.orderNumber || ''}) — ألم 🎉`
+                    : `Payment confirmed & access activated (${payload.orderNumber || ''}) — alm`
                 : isAr
-                    ? `تحديث بخصوص طلب الدفع (${payload.orderNumber || ''}) — ضَاد`
-                    : `Update on your payment (${payload.orderNumber || ''}) — Dhad`;
+                    ? `تحديث بخصوص طلب الدفع (${payload.orderNumber || ''}) — ألم`
+                    : `Update on your payment (${payload.orderNumber || ''}) — alm`;
             const heading = approved
                 ? isAr
                     ? `تم تفعيل اشتراكك بنجاح يا ${name}! 🎉`
@@ -289,7 +289,7 @@ export function renderEmailTemplate(payload) {
                     ? 'تعذر تأكيد طلب الدفع حالياً'
                     : 'Payment could not be verified';
             const bodyHtml = approved
-                ? `<p style="margin:0 0 12px;">يسعدنا إبلاغك بأن فريق المالية اعتمد طلبك وتم تفعيل صلاحياتك على منصة <strong>ضَاد</strong>.</p>
+                ? `<p style="margin:0 0 12px;">يسعدنا إبلاغك بأن فريق المالية اعتمد طلبك وتم تفعيل صلاحياتك على منصة <strong>ألم</strong>.</p>
            <div style="background:#FBF7EE;border:1px solid #EDE5D4;border-radius:12px;padding:14px 16px;">
              <div><strong>رقم الطلب:</strong> ${orderNum}</div>
              <div><strong>الباقة:</strong> ${plan}</div>
@@ -301,10 +301,10 @@ export function renderEmailTemplate(payload) {
            <p style="margin:0;">يمكنك إعادة المحاولة أو التواصل مع الدعم عبر المنصة.</p>`;
             const text = approved
                 ? isAr
-                    ? `تم تأكيد الدفع للطلب ${payload.orderNumber || ''} وتفعيل اشتراكك في منصة ضَاد.`
+                    ? `تم تأكيد الدفع للطلب ${payload.orderNumber || ''} وتفعيل اشتراكك في منصة ألم.`
                     : `Payment confirmed for order ${payload.orderNumber || ''}. Your access is now active.`
                 : isAr
-                    ? `تعذر تأكيد الدفع للطلب ${payload.orderNumber || ''} في منصة ضَاد.`
+                    ? `تعذر تأكيد الدفع للطلب ${payload.orderNumber || ''} في منصة ألم.`
                     : `We could not verify payment for order ${payload.orderNumber || ''}.`;
             return {
                 subject,
@@ -328,19 +328,19 @@ export function renderEmailTemplate(payload) {
         case 'role_request_received': {
             const roleLabel = escapeHtml(payload.requestedRoleLabel || (isAr ? 'معلم' : 'Educator'));
             const subject = isAr
-                ? 'تم استلام طلب الانضمام إلى فريق ضَاد ✅'
-                : 'We received your Dhad team application';
+                ? 'تم استلام طلب الانضمام إلى فريق ألم ✅'
+                : 'We received your alm team application';
             const heading = isAr
                 ? `شكراً لتقديمك يا ${name}!`
                 : `Thank you for applying, ${name}!`;
             const bodyHtml = isAr
-                ? `<p style="margin:0 0 12px;">تم استلام طلب انضمامك إلى منصة <strong>ضَاد</strong> بصفة <strong>${roleLabel}</strong> بنجاح.</p>
+                ? `<p style="margin:0 0 12px;">تم استلام طلب انضمامك إلى منصة <strong>ألم</strong> بصفة <strong>${roleLabel}</strong> بنجاح.</p>
            <p style="margin:0;">سيقوم مدير الأكاديمية بمراجعة بياناتك واعتماد الترقية أو الرد عليك قريباً. يمكنك متابعة حالة الطلب من داخل المنصة في أي وقت.</p>`
-                : `<p style="margin:0 0 12px;">We have received your application to join <strong>Dhad Arabic Academy</strong> as <strong>${roleLabel}</strong>.</p>
+                : `<p style="margin:0 0 12px;">We have received your application to join <strong>alm Arabic Academy</strong> as <strong>${roleLabel}</strong>.</p>
            <p style="margin:0;">Our academy admin will review your details and notify you once a decision is made.</p>`;
             const text = isAr
-                ? `تم استلام طلب انضمامك بصفة ${payload.requestedRoleLabel || ''} في منصة ضَاد.`
-                : `We received your application for ${payload.requestedRoleLabel || ''} at Dhad Academy.`;
+                ? `تم استلام طلب انضمامك بصفة ${payload.requestedRoleLabel || ''} في منصة ألم.`
+                : `We received your application for ${payload.requestedRoleLabel || ''} at alm Academy.`;
             return {
                 subject,
                 text,
@@ -349,7 +349,7 @@ export function renderEmailTemplate(payload) {
                     eyebrow: isAr ? 'طلب انضمام' : 'Application Received',
                     heading,
                     bodyHtml,
-                    ctaLabel: isAr ? 'فتح المنصة' : 'Open Dhad',
+                    ctaLabel: isAr ? 'فتح المنصة' : 'Open alm',
                     ctaUrl: rawAppUrl,
                 }),
             };
@@ -360,17 +360,17 @@ export function renderEmailTemplate(payload) {
             const note = payload.adminNote?.trim() ? escapeHtml(payload.adminNote.trim()) : '';
             const subject = approved
                 ? isAr
-                    ? `مبارك! تمت الموافقة على انضمامك كـ ${payload.requestedRoleLabel || 'معلم'} في ضَاد 🎉`
-                    : `Approved: Welcome to the Dhad team as ${payload.requestedRoleLabel || 'Educator'}`
+                    ? `مبارك! تمت الموافقة على انضمامك كـ ${payload.requestedRoleLabel || 'معلم'} في ألم 🎉`
+                    : `Approved: Welcome to the alm team as ${payload.requestedRoleLabel || 'Educator'}`
                 : isAr
-                    ? 'تحديث بخصوص طلب الانضمام إلى ضَاد'
-                    : 'Update on your Dhad team application';
+                    ? 'تحديث بخصوص طلب الانضمام إلى ألم'
+                    : 'Update on your alm team application';
             const heading = approved
                 ? isAr
-                    ? `أهلاً بك في فريق ضَاد يا ${name}! 🎉`
+                    ? `أهلاً بك في فريق ألم يا ${name}! 🎉`
                     : `Welcome to the team, ${name}!`
                 : isAr
-                    ? `شكراً لاهتمامك بالانضمام إلى ضَاد`
+                    ? `شكراً لاهتمامك بالانضمام إلى ألم`
                     : `Update on your application`;
             const bodyHtml = approved
                 ? `<p style="margin:0 0 12px;">يسعدنا إبلاغك بأنه تمت الموافقة على طلبك وترقية حسابك إلى صلاحية <strong>${roleLabel}</strong>.</p>
@@ -381,8 +381,8 @@ export function renderEmailTemplate(payload) {
            <p style="margin:0;">يمكنك تحديث بياناتك وإعادة التقديم لاحقاً عبر المنصة.</p>`;
             const text = approved
                 ? isAr
-                    ? `تمت الموافقة على ترقية حسابك إلى ${payload.requestedRoleLabel || ''} في منصة ضَاد.`
-                    : `Your account was approved as ${payload.requestedRoleLabel || ''} at Dhad Academy.`
+                    ? `تمت الموافقة على ترقية حسابك إلى ${payload.requestedRoleLabel || ''} في منصة ألم.`
+                    : `Your account was approved as ${payload.requestedRoleLabel || ''} at alm Academy.`
                 : isAr
                     ? `تم رفض طلب انضمامك بصفة ${payload.requestedRoleLabel || ''} حالياً.`
                     : `Your application for ${payload.requestedRoleLabel || ''} was not approved at this time.`;
@@ -406,7 +406,7 @@ export function renderEmailTemplate(payload) {
                             : 'Open Your Portal'
                         : isAr
                             ? 'العودة إلى المنصة'
-                            : 'Open Dhad',
+                            : 'Open alm',
                     ctaUrl: rawAppUrl,
                 }),
             };
@@ -414,19 +414,19 @@ export function renderEmailTemplate(payload) {
         case 'test':
         default: {
             const subject = isAr
-                ? 'رسالة اختبار من منصة ضَاد ✅'
-                : 'Test Email from Dhad Arabic Academy';
+                ? 'رسالة اختبار من منصة ألم ✅'
+                : 'Test Email from alm Arabic Academy';
             const heading = isAr
                 ? 'تم ربط خدمة البريد الإلكتروني بنجاح!'
                 : 'Email delivery is working!';
             const bodyHtml = isAr
                 ? `<p style="margin:0 0 12px;">مرحباً ${name}،</p>
-           <p style="margin:0;">هذه رسالة اختبار للتأكد من أن إرسال الرسائل التلقائية عبر <strong>Resend</strong> يعمل بشكل صحيح في منصة ضَاد.</p>`
+           <p style="margin:0;">هذه رسالة اختبار للتأكد من أن إرسال الرسائل التلقائية عبر <strong>Resend</strong> يعمل بشكل صحيح في منصة ألم.</p>`
                 : `<p style="margin:0 0 12px;">Hi ${name},</p>
-           <p style="margin:0;">This test confirms that automated email delivery via <strong>Resend</strong> is active on Dhad Arabic Academy.</p>`;
+           <p style="margin:0;">This test confirms that automated email delivery via <strong>Resend</strong> is active on alm Arabic Academy.</p>`;
             const text = isAr
-                ? 'رسالة اختبار: خدمة البريد الإلكتروني في منصة ضَاد تعمل بنجاح.'
-                : 'Test email: Dhad Arabic Academy email delivery is working.';
+                ? 'رسالة اختبار: خدمة البريد الإلكتروني في منصة ألم تعمل بنجاح.'
+                : 'Test email: alm Arabic Academy email delivery is working.';
             return {
                 subject,
                 text,

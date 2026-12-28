@@ -116,7 +116,7 @@ export async function createStripeCheckoutSession(input) {
     form.set('line_items[0][price_data][currency]', (input.currency || 'usd').toLowerCase());
     form.set('line_items[0][price_data][unit_amount]', String(unitAmountCents));
     form.set('line_items[0][price_data][product_data][name]', input.planName.slice(0, 120));
-    form.set('line_items[0][price_data][product_data][description]', `Dhad Academy Order ${input.orderNumber}`);
+    form.set('line_items[0][price_data][product_data][description]', `alm Academy Order ${input.orderNumber}`);
     form.set('metadata[orderId]', input.orderId);
     form.set('metadata[orderNumber]', input.orderNumber);
     form.set('metadata[buyerUid]', input.buyerUid);

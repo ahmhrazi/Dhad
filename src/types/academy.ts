@@ -143,6 +143,7 @@ export interface PublicTeacher {
   ageGroups?: string[];
   levels?: string[];
   avatarUrl?: string;
+  linkedTeacherUid?: string;
   status: 'active' | 'inactive';
 }
 
@@ -553,6 +554,7 @@ export const teacherInputSchema = z.object({
   ageGroups: z.array(z.string()).max(5).optional(),
   levels: z.array(z.string()).max(10).optional(),
   avatarUrl: z.string().trim().max(95000).optional(),
+  linkedTeacherUid: z.string().trim().max(128).regex(/^[a-zA-Z0-9_-]*$/).optional(),
   status: z.enum(['active', 'inactive']),
 });
 

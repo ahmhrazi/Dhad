@@ -12,6 +12,7 @@ import {
   type Program,
   type PublicTeacher,
   type Testimonial,
+  type UserAccount,
 } from '@/src/types/academy';
 import { Button, Modal } from '@/src/components/ui/AcademyUI';
 import { Input, Select, Textarea } from '@/src/components/ui/FormPrimitives';
@@ -862,6 +863,7 @@ export interface TeacherFormValues {
   ageGroups: string[];
   levels: string[];
   avatarUrl: string;
+  linkedTeacherUid: string;
   status: 'active' | 'inactive';
 }
 
@@ -875,10 +877,17 @@ interface TeacherFormModalProps {
   open: boolean;
   onClose: () => void;
   editing: PublicTeacher | null;
+  teacherAccounts?: UserAccount[];
   onSubmit: (values: TeacherFormValues) => Promise<void>;
 }
 
-export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFormModalProps) {
+export function TeacherFormModal({
+  open,
+  onClose,
+  editing,
+  teacherAccounts = [],
+  onSubmit,
+}: TeacherFormModalProps) {
   const { lang } = useI18n();
   const [displayName, setDisplayName] = useState('');
   const [titleEn, setTitleEn] = useState('');
@@ -891,6 +900,7 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
   const [ageGroups, setAgeGroups] = useState<string[]>(['adults']);
   const [levels, setLevels] = useState<string[]>(['Pre-A1', 'A1', 'A2']);
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [linkedTeacherUid, setLinkedTeacherUid] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
   const [busy, setBusy] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -935,6 +945,7 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
       setAgeGroups(editing.ageGroups || ['adults']);
       setLevels(editing.levels || ['A1', 'A2']);
       setAvatarUrl(editing.avatarUrl || '');
+      setLinkedTeacherUid(editing.linkedTeacherUid || '');
       setStatus(editing.status);
     } else {
       setDisplayName('');
@@ -948,6 +959,7 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
       setAgeGroups(['adults']);
       setLevels(['A1', 'A2', 'B1']);
       setAvatarUrl(ACADEMY_IMAGES.leadTeacher);
+      setLinkedTeacherUid('');
       setStatus('active');
     }
   }, [open, editing]);
@@ -979,6 +991,7 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
         ageGroups: ageGroups.length > 0 ? ageGroups : ['adults'],
         levels: levels.length > 0 ? levels : ['A1'],
         avatarUrl,
+        linkedTeacherUid: linkedTeacherUid.trim(),
         status,
       });
     } finally {
@@ -1084,6 +1097,29 @@ export function TeacherFormModal({ open, onClose, editing, onSubmit }: TeacherFo
             <option value="inactive">{lang === 'ar' ? 'غير نشط' : 'Inactive (Hidden)'}</option>
           </Select>
         </div>
+
+        <Select
+          id="tch-linked-uid"
+          label={
+            lang === 'ar'
+              ? 'حساب المعلم المرتبط (لتصل إليه الحجوزات والواجبات)'
+              : 'Linked Teacher Account (routes live bookings & portal)'
+          }
+          value={linkedTeacherUid}
+          onChange={(e) => setLinkedTeacherUid(e.target.value)}
+        >
+          <option value="">
+            {lang === 'ar' ? 'بدون ربط (بطاقة عرض فقط)' : 'Unlinked (display profile only)'}
+          </option>
+          {teacherAccounts.map((acc) => (
+            <option key={acc.uid} value={acc.uid}>
+              {acc.displayName} — {acc.email}
+            </option>
+          ))}
+          {linkedTeacherUid && !teacherAccounts.some((acc) => acc.uid === linkedTeacherUid) && (
+            <option value={linkedTeacherUid}>{linkedTeacherUid}</option>
+          )}
+        </Select>
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-2">
