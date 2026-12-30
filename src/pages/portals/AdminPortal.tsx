@@ -56,6 +56,7 @@ import {
   getStaffRoleLabel,
   initializeAcademyCatalog,
   issueCertificateAdmin,
+  resetCurriculumToSample,
   reviewRoleRequestAdmin,
   updateCertificateStatusAdmin,
   updateCourseAdmin,
@@ -215,6 +216,8 @@ export function AdminPortal({
   const [usersSubTab, setUsersSubTab] = useState<'directory' | 'requests' | 'assignments'>('directory');
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
+  const [resettingCurriculum, setResettingCurriculum] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [roleRequests, setRoleRequests] = useState<RoleRequest[]>([]);
@@ -416,6 +419,25 @@ export function AdminPortal({
       notify(err instanceof Error ? err.message : 'Catalog initialization failed.', 'error');
     } finally {
       setSeeding(false);
+    }
+  };
+
+  const handleResetCurriculum = async () => {
+    setResettingCurriculum(true);
+    try {
+      const res = await resetCurriculumToSample(account.uid);
+      await refreshAll();
+      setConfirmResetOpen(false);
+      notify(
+        lang === 'ar'
+          ? `تم حذف ${res.deleted.programs} برامج و${res.deleted.courses} وحدات و${res.deleted.lessons} دروس سابقة، وإبقاء الدرس التجريبي فقط (مجموعة الحروف الثانية ص 6–10).`
+          : `Deleted ${res.deleted.programs} programs, ${res.deleted.courses} units, and ${res.deleted.lessons} lessons. Sample lesson ready (Letter Group 2, pp. 6–10).`,
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Curriculum reset failed.', 'error');
+    } finally {
+      setResettingCurriculum(false);
     }
   };
 
@@ -2007,6 +2029,61 @@ export function AdminPortal({
           {/* Curriculum Tab (Programs / Courses / Lessons) */}
           {tab === 'curriculum' && (
             <div className="space-y-4">
+              {canManageCurriculum && (
+                <div className="rounded-xl border border-academy-border bg-academy-canvas p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-sm font-semibold text-academy-navy">
+                      {lang === 'ar'
+                        ? 'إعادة ضبط المنهج على الدرس التجريبي فقط'
+                        : 'Reset Curriculum to Sample Lesson Only'}
+                    </div>
+                    <p className="text-xs text-academy-muted">
+                      {lang === 'ar'
+                        ? 'يحذف جميع البرامج والوحدات والدروس السابقة من قاعدة البيانات ويُبقي فقط الوحدة الأولى ودرس «مجموعة الحروف الثانية (ص 6–10)».'
+                        : 'Deletes all previous programs, units, and lessons from Firestore and keeps only Unit 1 with Letter Group 2 (pp. 6–10).'}
+                    </p>
+                  </div>
+                  {!confirmResetOpen ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={resettingCurriculum}
+                      onClick={() => setConfirmResetOpen(true)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>
+                        {lang === 'ar' ? 'حذف الكل وإبقاء الدرس التجريبي' : 'Delete All & Keep Sample'}
+                      </span>
+                    </Button>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={resettingCurriculum}
+                        onClick={() => setConfirmResetOpen(false)}
+                      >
+                        {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={resettingCurriculum}
+                        onClick={handleResetCurriculum}
+                      >
+                        {resettingCurriculum
+                          ? lang === 'ar'
+                            ? 'جارٍ الحذف...'
+                            : 'Resetting…'
+                          : lang === 'ar'
+                          ? 'تأكيد الحذف الكامل'
+                          : 'Confirm Reset'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <Tabs
                 value={curriculumSubTab}
                 onChange={setCurriculumSubTab}
@@ -2668,8 +2745,8 @@ export function AdminPortal({
                               }
                               placeholder={
                                 lang === 'ar'
-                                  ? 'مثال: أهلاً بك في فريق ألم!'
-                                  : 'e.g., Welcome to the alm team!'
+                                  ? 'مثال: أهلاً بك في فريق Arabic Best Class!'
+                                  : 'e.g., Welcome to the Arabic Best Class team!'
                               }
                             />
                             {isTeacher && (

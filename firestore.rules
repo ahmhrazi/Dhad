@@ -576,6 +576,79 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function canAccessLiveRoom(bookingId) {
+      return isVerified()
+        && isValidId(bookingId)
+        && exists(/databases/$(database)/documents/bookings/$(bookingId))
+        && (
+          get(/databases/$(database)/documents/bookings/$(bookingId)).data.studentUid == request.auth.uid
+          || get(/databases/$(database)/documents/bookings/$(bookingId)).data.teacherUid == request.auth.uid
+          || isStaffFor(['academic_manager', 'academic_supervisor'])
+        );
+    }
+
+    function isValidLiveRoom(data) {
+      return data.keys().hasAll([
+          'bookingId', 'studentUid', 'teacherUid', 'roomCode', 'status',
+          'whiteboardVersion', 'callGeneration', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookingId', 'studentUid', 'teacherUid', 'roomCode', 'status',
+          'offerSdp', 'offerByUid', 'answerSdp', 'answerByUid',
+          'hostOnline', 'guestOnline', 'sessionNotes',
+          'whiteboardVersion', 'callGeneration', 'updatedAt'
+        ])
+        && isValidId(data.bookingId)
+        && isValidId(data.studentUid)
+        && isValidId(data.teacherUid)
+        && data.roomCode is string && data.roomCode.size() >= 1 && data.roomCode.size() <= 60
+        && data.status in ['waiting', 'live', 'ended']
+        && (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 20000))
+        && (!('offerByUid' in data) || (data.offerByUid is string && data.offerByUid.size() <= 128))
+        && (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 20000))
+        && (!('answerByUid' in data) || (data.answerByUid is string && data.answerByUid.size() <= 128))
+        && (!('hostOnline' in data) || data.hostOnline is bool)
+        && (!('guestOnline' in data) || data.guestOnline is bool)
+        && (!('sessionNotes' in data) || (data.sessionNotes is string && data.sessionNotes.size() <= 4000))
+        && data.whiteboardVersion is number && data.whiteboardVersion >= 0 && data.whiteboardVersion <= 10000
+        && data.callGeneration is number && data.callGeneration >= 1 && data.callGeneration <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIceCandidate(data) {
+      return data.keys().hasAll(['id', 'senderUid', 'senderRole', 'callGeneration', 'candidateJson', 'createdAt'])
+        && data.keys().hasOnly(['id', 'senderUid', 'senderRole', 'callGeneration', 'candidateJson', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.senderUid)
+        && data.senderRole in ['host', 'guest']
+        && data.callGeneration is number && data.callGeneration >= 1 && data.callGeneration <= 10000
+        && data.candidateJson is string && data.candidateJson.size() >= 2 && data.candidateJson.size() <= 4000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLiveMessage(data) {
+      return data.keys().hasAll(['id', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.senderRole in ['teacher', 'student', 'admin']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWhiteboardStroke(data) {
+      return data.keys().hasAll(['id', 'senderUid', 'color', 'width', 'pointsCsv', 'boardVersion', 'createdAt'])
+        && data.keys().hasOnly(['id', 'senderUid', 'color', 'width', 'pointsCsv', 'boardVersion', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.senderUid)
+        && data.color is string && data.color.size() <= 20 && data.color.matches('^#[0-9a-fA-F]{3,8}$')
+        && data.width is number && data.width >= 1 && data.width <= 24
+        && data.pointsCsv is string && data.pointsCsv.size() >= 3 && data.pointsCsv.size() <= 8000
+        && data.boardVersion is number && data.boardVersion >= 0 && data.boardVersion <= 10000
+        && data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Match Blocks (Zero-Trust + PII Isolation)
     // ------------------------------------------------------------------
@@ -1138,6 +1211,66 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow delete: if isStaffFor(['content_manager', 'academic_manager'])
         && isValidId(testimonialId);
+    }
+
+    match /live_rooms/{bookingId} {
+      allow get: if canAccessLiveRoom(bookingId);
+      allow list: if isVerified() && (
+        resource.data.studentUid == request.auth.uid
+        || resource.data.teacherUid == request.auth.uid
+        || isStaffFor(['academic_manager', 'academic_supervisor'])
+      );
+      allow create: if canAccessLiveRoom(bookingId)
+        && isValidLiveRoom(incoming())
+        && incoming().bookingId == bookingId
+        && incoming().studentUid == get(/databases/$(database)/documents/bookings/$(bookingId)).data.studentUid
+        && incoming().teacherUid == get(/databases/$(database)/documents/bookings/$(bookingId)).data.teacherUid
+        && incoming().updatedAt == request.time;
+      allow update: if canAccessLiveRoom(bookingId)
+        && isValidLiveRoom(incoming())
+        && incoming().bookingId == existing().bookingId
+        && incoming().studentUid == existing().studentUid
+        && incoming().teacherUid == existing().teacherUid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      match /candidates/{candidateId} {
+        allow get: if isValidId(candidateId) && canAccessLiveRoom(bookingId);
+        allow list: if canAccessLiveRoom(bookingId);
+        allow create: if isValidId(candidateId)
+          && canAccessLiveRoom(bookingId)
+          && isValidIceCandidate(incoming())
+          && incoming().id == candidateId
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(candidateId) && canAccessLiveRoom(bookingId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && canAccessLiveRoom(bookingId);
+        allow list: if canAccessLiveRoom(bookingId);
+        allow create: if isValidId(messageId)
+          && canAccessLiveRoom(bookingId)
+          && isValidLiveMessage(incoming())
+          && incoming().id == messageId
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /strokes/{strokeId} {
+        allow get: if isValidId(strokeId) && canAccessLiveRoom(bookingId);
+        allow list: if canAccessLiveRoom(bookingId);
+        allow create: if isValidId(strokeId)
+          && canAccessLiveRoom(bookingId)
+          && isValidWhiteboardStroke(incoming())
+          && incoming().id == strokeId
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(strokeId) && canAccessLiveRoom(bookingId);
+      }
     }
   }
 }

@@ -19,9 +19,9 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { playArabicSpeech, stopArabicSpeech } from '@/src/lib/arabicTts';
+import { AlmMascot } from '@/src/components/ui/AlmMascots';
 
-const ALM_LOGO_SRC =
-  '/assets/aistudio/Meta_AI_981860969_1205244482414858_2114939280864144962_n_20261229_012133_c0869469.webp';
+const ABC_LOGO_SRC = '/assets/abc/abc-logo-white.png';
 
 /* ---------------- Toast Notification System ---------------- */
 
@@ -113,20 +113,22 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-2 font-medium rounded-[10px] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-academy-emerald/50 focus-visible:ring-offset-1';
+    'inline-flex items-center justify-center gap-2 font-sans font-extrabold rounded-full transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--gold-soft)]';
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
-    primary: 'bg-academy-navy text-white hover:bg-academy-navy-light shadow-[var(--shadow-soft)]',
-    secondary: 'bg-academy-emerald text-white hover:bg-academy-emerald-hover shadow-[var(--shadow-soft)]',
+    primary:
+      'bg-[var(--gold)] text-[#2B2608] hover:brightness-105 shadow-[var(--shadow-md)]',
+    secondary:
+      'bg-[var(--green)] text-white hover:bg-[var(--green2)] shadow-[var(--shadow-sm)]',
     outline:
-      'border border-academy-border bg-academy-surface text-academy-navy hover:bg-academy-surface-muted hover:border-academy-border-strong',
-    subtle: 'bg-academy-surface-muted text-academy-navy hover:bg-academy-border/70',
-    ghost: 'text-academy-muted hover:text-academy-navy hover:bg-academy-surface-muted',
-    danger: 'bg-academy-error text-white hover:opacity-90',
+      'border-[3px] border-white bg-[var(--cream)] text-[var(--green)] shadow-[var(--shadow-sm)] hover:bg-[var(--sage)]',
+    subtle: 'bg-[var(--sage)] text-[var(--green)] hover:bg-[var(--gold-soft)]',
+    ghost: 'text-[var(--muted)] hover:text-[var(--green)] hover:bg-[var(--sage)]',
+    danger: 'bg-alm-error text-white hover:opacity-92 shadow-[var(--shadow-sm)]',
   };
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'text-xs px-3.5 py-2 min-h-[36px]',
-    md: 'text-sm px-4.5 py-2.5 min-h-[40px]',
-    lg: 'text-sm px-6 py-3 min-h-[46px] font-semibold',
+    sm: 'text-xs px-4 py-2 min-h-[40px]',
+    md: 'text-sm px-5 py-2.5 min-h-[46px]',
+    lg: 'text-base px-7 py-3.5 min-h-[54px]',
   };
   return (
     <button className={`${base} ${variants[variant]} ${sizes[size]} ${className}`} {...props}>
@@ -166,14 +168,15 @@ export function ProgressBar({
         </div>
       )}
       <div
+        dir="ltr"
         role="progressbar"
         aria-valuenow={clamped}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={label || 'Progress'}
         className={`${
-          height === 'sm' ? 'h-1.5' : 'h-2'
-        } w-full bg-academy-surface-muted rounded-full overflow-hidden`}
+          height === 'sm' ? 'h-2' : 'h-2.5'
+        } w-full bg-alm-green-tint rounded-full overflow-hidden`}
       >
         <div
           className={`h-full ${fillColor} rounded-full transition-all duration-300 ease-out`}
@@ -198,13 +201,14 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="bg-academy-surface border border-academy-border rounded-[16px] px-6 py-12 text-center space-y-3.5">
-      <div className="w-11 h-11 mx-auto rounded-[12px] bg-academy-canvas border border-academy-border flex items-center justify-center text-academy-navy">
-        {icon}
+    <div className="sticker-card px-6 py-12 text-center space-y-4">
+      <div className="flex items-center justify-center">
+        <AlmMascot character="alif" size={56} bounce />
       </div>
+      <div className="sr-only">{icon}</div>
       <div className="space-y-1">
-        <h3 className="text-base font-semibold text-academy-navy">{title}</h3>
-        <p className="text-sm text-academy-subtle max-w-md mx-auto leading-relaxed">{description}</p>
+        <h3 className="font-display-editorial text-xl font-extrabold text-[var(--ink)]">{title}</h3>
+        <p className="text-sm font-semibold text-[var(--muted)] max-w-md mx-auto leading-relaxed">{description}</p>
       </div>
       {action && <div className="pt-1 flex justify-center">{action}</div>}
     </div>
@@ -269,9 +273,9 @@ export function Modal({
       }}
     >
       <div
-        className={`animate-gaa-in w-full ${maxWidth} bg-academy-surface border border-academy-border rounded-[20px] shadow-[var(--shadow-overlay)] overflow-hidden max-h-[90vh] flex flex-col`}
+        className={`animate-gaa-in w-full ${maxWidth} sticker-card overflow-hidden max-h-[90vh] flex flex-col`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-academy-border shrink-0">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[var(--line)] shrink-0">
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-academy-navy leading-snug">{title}</h3>
             {subtitle && (
@@ -301,7 +305,7 @@ export function LanguageToggle({ className = '' }: { className?: string }) {
     <button
       type="button"
       onClick={toggleLang}
-      className={`inline-flex items-center gap-1.5 text-xs font-medium text-academy-muted hover:text-academy-navy border border-academy-border bg-academy-surface hover:bg-academy-surface-muted rounded-[10px] px-3 py-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[36px] ${className}`}
+      className={`inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--green)] border-2 border-white bg-[var(--cream)] hover:bg-[var(--gold-soft)] rounded-full px-3.5 py-2 shadow-[var(--shadow-sm)] transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] ${className}`}
       aria-label="Toggle interface language between English and Arabic"
     >
       <Globe className="w-3.5 h-3.5 shrink-0" />
@@ -374,17 +378,18 @@ export function ArabicAudioButton({
 
 /* ---------------- Brand Mark ---------------- */
 
-export function AcademyLogoMark({ size = 34 }: { size?: number }) {
+export function AcademyLogoMark({ size = 36 }: { size?: number }) {
   return (
     <span
+      dir="ltr"
       style={{ width: size, height: size }}
       aria-hidden="true"
-      className="relative inline-flex items-center justify-center rounded-[22%] bg-[#FBF3DF] border border-[#E6DAC0] overflow-hidden shrink-0 shadow-[0_1px_3px_rgba(62,103,68,0.14)]"
+      className="sticker relative inline-flex items-center justify-center rounded-[26%] bg-[#91B187] border-2 border-white overflow-hidden shrink-0"
     >
       <img
-        src={ALM_LOGO_SRC}
-        alt=""
-        className="w-full h-full object-contain p-[2px] select-none pointer-events-none"
+        src={ABC_LOGO_SRC}
+        alt="Arabic Best Class Academy"
+        className="w-full h-full object-contain p-[3px] select-none pointer-events-none"
       />
     </span>
   );

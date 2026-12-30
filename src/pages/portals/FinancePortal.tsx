@@ -703,7 +703,7 @@ export function FinancePortal({
                   onChange={(e) =>
                     setSettings((prev) => ({ ...prev, accountHolder: e.target.value }))
                   }
-                  placeholder={lang === 'ar' ? 'مثال: أكاديمية ألم' : 'e.g. alm Academy'}
+                  placeholder={lang === 'ar' ? 'مثال: أكاديمية Arabic Best Class' : 'e.g. Arabic Best Class Academy'}
                 />
 
                 <Input

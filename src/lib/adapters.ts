@@ -11,77 +11,48 @@ export interface VideoMeeting {
   meetingId: string;
   roomCode: string;
   joinUrl: string;
-  provider: 'jitsi';
+  provider: 'in_platform_webrtc';
   status: 'scheduled' | 'live' | 'ended';
 }
 
 export interface VideoProvider {
   createMeeting(bookingId: string, lessonTitle: string): VideoMeeting;
-  generateJoinUrl(roomCode: string, displayName: string): string;
+  generateJoinUrl(roomCode: string, displayName: string, lang?: 'en' | 'ar'): string;
   generateEmbedUrl(roomCode: string, displayName: string, lang?: 'en' | 'ar'): string;
   getDomain(): string;
+  canEmbed(): boolean;
 }
 
-const DEFAULT_JITSI_DOMAIN = 'meet.jit.si';
-
-function resolveJitsiDomain(): string {
-  const configured =
-    typeof import.meta !== 'undefined' && import.meta.env?.VITE_JITSI_DOMAIN
-      ? String(import.meta.env.VITE_JITSI_DOMAIN).trim()
-      : '';
-  const cleaned = configured.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  return cleaned || DEFAULT_JITSI_DOMAIN;
-}
-
-function sanitizeRoomSlug(roomCode: string): string {
-  const clean = roomCode.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!clean) return 'AlmAcademy-LiveRoom';
-  return clean.startsWith('AlmAcademy-') ? clean : `AlmAcademy-${clean}`;
+function getPlatformOrigin(): string {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
+  }
+  return 'https://arabicbestclass.academy';
 }
 
 export const videoProvider: VideoProvider = {
   getDomain() {
-    return resolveJitsiDomain();
+    return getPlatformOrigin();
+  },
+  canEmbed() {
+    return true;
   },
   createMeeting(bookingId, _lessonTitle) {
-    const clean = bookingId.replace(/[^a-zA-Z0-9]/g, '').slice(-10).toUpperCase();
-    const roomCode = `DHAD-${clean || 'LIVE'}`;
-    const roomSlug = sanitizeRoomSlug(roomCode);
-    const domain = resolveJitsiDomain();
+    const clean = bookingId.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase();
+    const roomCode = `ABC-${clean || 'LIVE'}`;
     return {
-      meetingId: `jitsi_${roomSlug.toLowerCase()}`,
+      meetingId: `abc_${(clean || 'live').toLowerCase()}`,
       roomCode,
-      joinUrl: `https://${domain}/${roomSlug}`,
-      provider: 'jitsi',
+      joinUrl: `${getPlatformOrigin()}/?room=${encodeURIComponent(roomCode)}`,
+      provider: 'in_platform_webrtc',
       status: 'scheduled',
     };
   },
-  generateJoinUrl(roomCode, displayName) {
-    const domain = resolveJitsiDomain();
-    const roomSlug = sanitizeRoomSlug(roomCode);
-    const hashParams = [
-      `userInfo.displayName=${encodeURIComponent(displayName || 'alm Learner')}`,
-      'config.prejoinPageEnabled=true',
-      'config.disableDeepLinking=true',
-      'config.enableWelcomePage=false',
-    ].join('&');
-    return `https://${domain}/${roomSlug}#${hashParams}`;
+  generateJoinUrl(roomCode, _displayName, _lang = 'ar') {
+    return `${getPlatformOrigin()}/?room=${encodeURIComponent(roomCode)}`;
   },
-  generateEmbedUrl(roomCode, displayName, lang = 'en') {
-    const domain = resolveJitsiDomain();
-    const roomSlug = sanitizeRoomSlug(roomCode);
-    const hashParams = [
-      `userInfo.displayName=${encodeURIComponent(displayName || 'alm Learner')}`,
-      `config.defaultLanguage=${encodeURIComponent(lang === 'ar' ? 'ar' : 'en')}`,
-      'config.prejoinPageEnabled=true',
-      'config.disableDeepLinking=true',
-      'config.enableWelcomePage=false',
-      'config.startWithAudioMuted=false',
-      'config.startWithVideoMuted=false',
-      'interfaceConfig.SHOW_JITSI_WATERMARK=false',
-      'interfaceConfig.SHOW_BRAND_WATERMARK=false',
-    ].join('&');
-    return `https://${domain}/${roomSlug}#${hashParams}`;
+  generateEmbedUrl(roomCode, _displayName, _lang = 'ar') {
+    return `${getPlatformOrigin()}/?room=${encodeURIComponent(roomCode)}`;
   },
 };
 

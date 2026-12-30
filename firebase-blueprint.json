@@ -464,6 +464,72 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "authorName", "roleEn", "roleAr", "quoteEn", "quoteAr", "rating", "status", "createdAt", "updatedAt"]
+    },
+    "LiveRoom": {
+      "title": "Live Classroom Room",
+      "description": "In-platform WebRTC signaling room, presence state, and whiteboard generation tied directly to a booking.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomCode": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["waiting", "live", "ended"] },
+        "offerSdp": { "type": "string", "maxLength": 20000 },
+        "offerByUid": { "type": "string", "maxLength": 128 },
+        "answerSdp": { "type": "string", "maxLength": 20000 },
+        "answerByUid": { "type": "string", "maxLength": 128 },
+        "hostOnline": { "type": "boolean" },
+        "guestOnline": { "type": "boolean" },
+        "sessionNotes": { "type": "string", "maxLength": 4000 },
+        "whiteboardVersion": { "type": "number" },
+        "callGeneration": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "studentUid", "teacherUid", "roomCode", "status", "whiteboardVersion", "callGeneration", "updatedAt"]
+    },
+    "LiveIceCandidate": {
+      "title": "WebRTC ICE Candidate",
+      "description": "Short-lived WebRTC ICE candidate exchanged between teacher and student inside a live classroom.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderRole": { "type": "string", "enum": ["host", "guest"] },
+        "callGeneration": { "type": "number" },
+        "candidateJson": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderUid", "senderRole", "callGeneration", "candidateJson", "createdAt"]
+    },
+    "LiveMessage": {
+      "title": "Live Classroom Chat Message",
+      "description": "Real-time text message exchanged inside an active classroom session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["teacher", "student", "admin"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderUid", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "WhiteboardStroke": {
+      "title": "Collaborative Whiteboard Stroke",
+      "description": "Compact polyline stroke saved on pointer-up for synchronized classroom drawing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "color": { "type": "string", "maxLength": 20, "pattern": "^#[0-9a-fA-F]{3,8}$" },
+        "width": { "type": "number" },
+        "pointsCsv": { "type": "string", "minLength": 3, "maxLength": 8000 },
+        "boardVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderUid", "color", "width", "pointsCsv", "boardVersion", "createdAt"]
     }
   },
   "firestore": {
@@ -558,6 +624,22 @@
     "/testimonials/{testimonialId}": {
       "schema": { "$ref": "#/entities/Testimonial" },
       "description": "Curated parent and student testimonials displayed publicly when published."
+    },
+    "/live_rooms/{bookingId}": {
+      "schema": { "$ref": "#/entities/LiveRoom" },
+      "description": "In-platform WebRTC signaling and shared classroom state bound to booking participants."
+    },
+    "/live_rooms/{bookingId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/LiveIceCandidate" },
+      "description": "ICE candidates exchanged for peer-to-peer live video and audio."
+    },
+    "/live_rooms/{bookingId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/LiveMessage" },
+      "description": "Real-time text messages inside a live classroom."
+    },
+    "/live_rooms/{bookingId}/strokes/{strokeId}": {
+      "schema": { "$ref": "#/entities/WhiteboardStroke" },
+      "description": "Synchronized collaborative whiteboard strokes."
     }
   }
 }

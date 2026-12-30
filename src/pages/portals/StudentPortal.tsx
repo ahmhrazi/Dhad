@@ -13,12 +13,15 @@ import {
   Link2,
   Lock,
   Paperclip,
+  Play,
   TrendingUp,
   Video,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
-import { DhadMascot } from '@/src/components/ui/DhadMascot';
+import { AlmMascotTrio, AlmRewardBadge } from '@/src/components/ui/AlmMascots';
+import { playArabicSpeech } from '@/src/lib/arabicTts';
 import { StaffApplicationForm } from '@/src/components/roles/StaffApplicationForm';
 import { AttachmentPreview } from '@/src/components/ui/AttachmentPreview';
 import {
@@ -47,7 +50,6 @@ import {
 } from '@/src/services/academyService';
 import { CheckoutModal } from '@/src/components/billing/CheckoutModal';
 import {
-  ACADEMY_IMAGES,
   DEFAULT_SLOT_OFFSETS_HOURS,
   getTeacherAvatarFallback,
   SEED_COURSES,
@@ -735,22 +737,17 @@ export function StudentPortal({
           {/* OVERVIEW TAB */}
           {tab === 'overview' && (
             <div className="space-y-6">
-              {/* Dominant Continue Learning Hero Card */}
+              {/* Section 05: Flagship Arabic Best Class Letter Playground Greeting & Continue Learning Hero */}
               {nextLesson && (
-                <div className="relative overflow-hidden bg-academy-navy text-white rounded-[20px] p-6 sm:p-8 lg:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[var(--shadow-card)] gaa-hero-enter">
-                  <img
-                    src={ACADEMY_IMAGES.studyBanner}
-                    alt=""
-                    aria-hidden="true"
-                    className="absolute inset-0 w-full h-full object-cover object-center opacity-30 pointer-events-none"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div
-                    className="absolute inset-0 bg-gradient-to-r from-academy-navy/95 via-academy-navy/85 to-academy-navy/55 pointer-events-none"
-                    aria-hidden="true"
-                  />
+                <div className="relative overflow-hidden bg-[#2F5D46] text-white rounded-[30px] border-[3px] border-white p-6 sm:p-8 lg:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_8px_0_rgba(36,73,55,0.18),0_18px_36px_rgba(47,93,70,0.20)] gaa-hero-enter">
+                  {/* Letter Confetti motif overlay (Section 08) */}
+                  <div className="absolute inset-0 play-confetti-dark pointer-events-none" aria-hidden="true" />
+                  {/* Soft decorative circles */}
+                  <div className="absolute -top-12 -end-12 w-48 h-48 rounded-full bg-[#2A9D8F]/25 pointer-events-none" aria-hidden="true" />
+                  <div className="absolute -bottom-14 start-12 w-36 h-36 rounded-full bg-[#D9A81F]/18 pointer-events-none" aria-hidden="true" />
+
                   <div className="relative space-y-3 max-w-2xl flex-1">
-                    <div className="text-xs font-mono tabular-nums text-academy-gold">
+                    <div className="text-xs font-mono tabular-nums font-bold text-[#FDE391]">
                       {t.continueLearning}
                       {activeProgramForHero && (
                         <>
@@ -763,40 +760,187 @@ export function StudentPortal({
                       {' · CEFR '}
                       {nextLesson.levelCode} · {nextLesson.estimatedMinutes ?? 15} min
                     </div>
-                    <h2 className="text-xl sm:text-2xl font-semibold tracking-tight leading-snug">
+                    <h2 className="font-display-editorial text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug text-white">
                       {lang === 'ar' ? nextLesson.titleAr : nextLesson.titleEn}
                     </h2>
-                    <p className="font-arabic-content text-xl text-white/95 pt-0.5 leading-[1.9]">
+                    <p className="font-arabic-content text-xl sm:text-2xl text-white/95 pt-0.5 leading-[1.9]">
                       {nextLesson.arabicPassage}
                     </p>
                     <div className="pt-2 max-w-sm space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-white/80">
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums font-bold text-white/85">
                         <span>
                           {lang === 'ar' ? 'تقدم المنهج العام' : 'Overall curriculum progress'}
                         </span>
                         <span>{overallProgress}%</span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+                      <div dir="ltr" className="h-3 rounded-full bg-black/20 border border-white/15 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-academy-gold transition-all duration-500"
+                          className="h-full rounded-full bg-[#D9A81F] transition-all duration-500"
                           style={{ width: `${overallProgress}%` }}
                         />
                       </div>
                     </div>
+                    <div className="pt-2 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenLesson(nextLesson)}
+                        className="inline-flex items-center gap-2.5 bg-[#F27A5E] hover:bg-[#E5694B] text-white font-display-editorial font-extrabold text-base px-7 py-3.5 min-h-[52px] rounded-full shadow-[0_5px_0_rgba(165,64,42,0.55),0_12px_24px_rgba(242,122,94,0.30)] transition-all hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer"
+                      >
+                        <Play className="w-4 h-4 fill-white" />
+                        <span>{lang === 'ar' ? 'متابعة الدرس' : 'Resume Lesson'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVocabOpen(true)}
+                        className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white border-2 border-white/35 font-extrabold text-sm px-5 py-3 min-h-[48px] rounded-full transition-colors cursor-pointer"
+                      >
+                        <Layers className="w-4 h-4" />
+                        <span>{lang === 'ar' ? 'مراجعة المفردات' : 'Flashcards'}</span>
+                      </button>
+                    </div>
                   </div>
-                  <div className="relative shrink-0 flex flex-wrap items-center gap-4">
-                    <DhadMascot size="lg" variant="reading" framed floating />
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={() => handleOpenLesson(nextLesson)}
-                      className="rounded-[16px] gaa-btn-toy"
-                    >
-                      {lang === 'ar' ? 'متابعة الدرس' : 'Resume Lesson'}
-                    </Button>
+
+                  {/* Section 04: Mascot Letter Friends Trio */}
+                  <div className="relative shrink-0 flex flex-col items-center justify-center self-center lg:self-end pt-2 lg:pt-0">
+                    <AlmMascotTrio size={62} palette="playground" bounce />
                   </div>
                 </div>
               )}
+
+              {/* Section 05: 4 Colorful Quick-Action Tiles (Letters / Words / Sounds / Live) */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => setTab('courses')}
+                  className="play-tile p-4 sm:p-5 flex items-center gap-3.5 text-start cursor-pointer"
+                >
+                  <span className="w-12 h-12 sm:w-13 sm:h-13 rounded-[18px] bg-[#F27A5E] text-white flex items-center justify-center shrink-0 shadow-[0_4px_0_rgba(217,94,66,0.30)]">
+                    <BookOpen className="w-6 h-6" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-display-editorial text-base font-extrabold text-[var(--play-ink)] truncate">
+                      {lang === 'ar' ? 'الدروس' : 'Lessons'}
+                    </div>
+                    <div className="text-[11px] font-bold text-[var(--play-muted)] truncate tabular-nums">
+                      {completedLessons.length}/{displayLessons.length} {lang === 'ar' ? 'مكتمل' : 'done'}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setVocabOpen(true)}
+                  className="play-tile p-4 sm:p-5 flex items-center gap-3.5 text-start cursor-pointer"
+                >
+                  <span className="w-12 h-12 sm:w-13 sm:h-13 rounded-[18px] bg-[#2A9D8F] text-white flex items-center justify-center shrink-0 shadow-[0_4px_0_rgba(32,123,112,0.30)]">
+                    <Layers className="w-6 h-6" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-display-editorial text-base font-extrabold text-[var(--play-ink)] truncate">
+                      {lang === 'ar' ? 'المفردات' : 'Words'}
+                    </div>
+                    <div className="text-[11px] font-bold text-[var(--play-muted)] truncate tabular-nums">
+                      {allVocabCards.length} {lang === 'ar' ? 'بطاقة' : 'cards'}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (nextLesson?.arabicPassage) {
+                      void playArabicSpeech({ text: nextLesson.arabicPassage, rate: 0.8 });
+                      notify(
+                        lang === 'ar' ? 'جارٍ تشغيل نطق درس اليوم...' : 'Playing today’s Arabic audio…',
+                        'info'
+                      );
+                    } else {
+                      setVocabOpen(true);
+                    }
+                  }}
+                  className="play-tile p-4 sm:p-5 flex items-center gap-3.5 text-start cursor-pointer"
+                >
+                  <span className="w-12 h-12 sm:w-13 sm:h-13 rounded-[18px] bg-[#D9A81F] text-[#1F2D27] flex items-center justify-center shrink-0 shadow-[0_4px_0_rgba(181,135,14,0.30)]">
+                    <Volume2 className="w-6 h-6" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-display-editorial text-base font-extrabold text-[var(--play-ink)] truncate">
+                      {lang === 'ar' ? 'الاستماع' : 'Sounds'}
+                    </div>
+                    <div className="text-[11px] font-bold text-[var(--play-muted)] truncate">
+                      {lang === 'ar' ? 'نطق درس اليوم' : 'Hear lesson'}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('live')}
+                  className="play-tile p-4 sm:p-5 flex items-center gap-3.5 text-start cursor-pointer"
+                >
+                  <span className="w-12 h-12 sm:w-13 sm:h-13 rounded-[18px] bg-[#2F5D46] text-white flex items-center justify-center shrink-0 shadow-[0_4px_0_rgba(36,73,55,0.30)]">
+                    <Video className="w-6 h-6" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-display-editorial text-base font-extrabold text-[var(--play-ink)] truncate">
+                      {lang === 'ar' ? 'الحصص المباشرة' : 'Live Class'}
+                    </div>
+                    <div className="text-[11px] font-bold text-[var(--play-muted)] truncate tabular-nums">
+                      {upcomingBookings.length > 0
+                        ? `${upcomingBookings.length} ${lang === 'ar' ? 'قادمة' : 'upcoming'}`
+                        : lang === 'ar'
+                        ? 'احجز حصتك'
+                        : 'Book a slot'}
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {/* Section 09: Real-Data Milestone Sticker Badges + Progress Strip */}
+              <div className="sticker-card p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="flex flex-wrap items-center justify-center gap-3.5 sm:gap-5 shrink-0">
+                  <AlmRewardBadge
+                    tone="sage"
+                    size="sm"
+                    topText="CEFR"
+                    valueText={account.currentLevel || 'A1'}
+                    bottomText={lang === 'ar' ? 'مستواك' : 'Level'}
+                  />
+                  <AlmRewardBadge
+                    tone="gold"
+                    size="sm"
+                    topText={lang === 'ar' ? 'أنجزت' : 'Stars'}
+                    valueText={String(completedLessons.length)}
+                    bottomText={lang === 'ar' ? 'دروس' : 'Lessons'}
+                  />
+                  <AlmRewardBadge
+                    tone="teal"
+                    size="sm"
+                    topText={lang === 'ar' ? 'التقدم' : 'Track'}
+                    valueText={`${overallProgress}%`}
+                    bottomText="MSA"
+                  />
+                </div>
+                <div className="flex-1 w-full min-w-0 space-y-2.5 text-center md:text-start">
+                  <h3 className="font-display-editorial text-lg font-extrabold text-[var(--play-ink)]">
+                    {completedLessons.length > 0
+                      ? lang === 'ar'
+                        ? 'أحسنت يا بطل! استمر في التقدم'
+                        : 'Great progress! Keep learning!'
+                      : lang === 'ar'
+                      ? 'هيا نبدأ رحلتك مع العربية!'
+                      : 'Let’s start your Arabic journey!'}
+                  </h3>
+                  <p className="text-xs sm:text-sm font-semibold text-[var(--play-muted)]">
+                    {lang === 'ar'
+                      ? `أكملت ${completedLessons.length} من أصل ${displayLessons.length} درساً في مسار الفصحى الحديثة.`
+                      : `You have completed ${completedLessons.length} of ${displayLessons.length} lessons in the Modern Standard Arabic track.`}
+                  </p>
+                  <div className="max-w-md mx-auto md:mx-0">
+                    <ProgressBar value={overallProgress} tone="gold" height="md" />
+                  </div>
+                </div>
+              </div>
 
               {/* Unified Stat Strip */}
               <StatStrip
@@ -1248,7 +1392,7 @@ export function StudentPortal({
                       </span>
                     </div>
                     <div className="grid md:grid-cols-2 gap-5">
-                      {progCourses.map((course) => {
+                      {progCourses.map((course, idx) => {
                         const courseLessons = displayLessons.filter((l) => l.courseId === course.id);
                         return (
                           <CourseCard
@@ -1257,6 +1401,8 @@ export function StudentPortal({
                             lessons={courseLessons}
                             progressList={progress}
                             hasFullAccess={hasFullCourseAccess}
+                            playground
+                            colorIndex={idx}
                             onSelectLesson={(lesson) => void handleOpenLesson(lesson)}
                           />
                         );

@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { InterfaceLanguage } from '@/src/types/academy';
 
 const en = {
-  brandName: 'alm',
-  brandSubtitle: 'Arabic Made Effortless · Built for Kids & Families',
+  brandName: 'Arabic Best Class',
+  brandSubtitle: 'Learn, Speak, Achieve! · Online Arabic Academy',
   navPrograms: 'Programs',
   navMethodology: 'Methodology',
   navTeachers: 'Teachers',
@@ -45,7 +45,7 @@ const en = {
   classroomTitle: 'A Calm Virtual Classroom Built for Focus',
   classroomDesc:
     'Teachers review lesson objectives, mark attendance, collaborate on shared Arabic notes and a live whiteboard, and publish structured post-lesson reports visible to parents and academic supervisors.',
-  classroomSandboxNote: 'Live video classrooms run directly via Jitsi Meet with an integrated Arabic whiteboard and session notes.',
+  classroomSandboxNote: 'Live video classrooms run right inside the platform with synced Arabic whiteboard, chat, and session notes.',
   teachersTitle: 'Academy-Assigned Certified Educators',
   teachersLead: 'Every teacher is vetted for Modern Standard Arabic instruction and English-medium explanation clarity.',
   pricingTitle: 'Clear Plans & Full Programs',
@@ -55,11 +55,11 @@ const en = {
   verifyLead: 'Enter an official verification code (try GAA-2026-A1-001 after seeding) to confirm authenticity.',
   verifyButton: 'Verify Code',
   faqTitle: 'Frequently Asked Questions',
-  footerRights: 'alm — Arabic Made Effortless',
+  footerRights: 'Arabic Best Class Academy — Learn, Speak, Achieve!',
   footerPrivacy: 'Privacy & Data Policy',
   footerChildSafety: 'Child Safety Controls',
   footerTerms: 'Terms of Enrollment',
-  sandboxNotice: 'Live classrooms powered by Jitsi Meet · Payments & email run in Sandbox Mode until connected.',
+  sandboxNotice: 'Built-in live classrooms with video, chat & synced whiteboard · Payments & email run in Sandbox Mode until connected.',
   loading: 'Loading...',
   save: 'Save Changes',
   cancel: 'Cancel',
@@ -81,8 +81,8 @@ const en = {
 };
 
 const ar: typeof en = {
-  brandName: 'ألم',
-  brandSubtitle: 'العربية بكل سهولة · مصممة للأطفال والعائلات',
+  brandName: 'Arabic Best Class',
+  brandSubtitle: 'تعلّم، تحدّث، أنجز! · أكاديمية تعليم العربية',
   navPrograms: 'البرامج',
   navMethodology: 'المنهجية',
   navTeachers: 'المعلمون',
@@ -124,7 +124,7 @@ const ar: typeof en = {
   classroomTitle: 'فصل افتراضي هادئ مصمم للتركيز',
   classroomDesc:
     'يستعرض المعلم أهداف الدرس ويسجل الحضور ويستخدم ملاحظات عربية مشتركة ولوحة كتابة تفاعلية، ثم يصدر تقريراً بعد الحصة لولي الأمر والمشرف.',
-  classroomSandboxNote: 'تعمل الفصول المباشرة فعلياً عبر Jitsi Meet مع لوحة كتابة عربية وملاحظات الحصة.',
+  classroomSandboxNote: 'تعمل الفصول المباشرة داخل المنصة مباشرةً مع فيديو وصوت وسبورة تفاعلية متزامنة ودردشة فورية.',
   teachersTitle: 'معلمون معتمدون تُعيّنهم الأكاديمية',
   teachersLead: 'يتم اعتماد كل معلم بناءً على إتقان تدريس الفصحى الحديثة ووضوح الشرح باللغة الإنجليزية.',
   pricingTitle: 'خطط واضحة وبرامج متكاملة',
@@ -134,11 +134,11 @@ const ar: typeof en = {
   verifyLead: 'أدخل رمز التحقق الرسمي (جرّب GAA-2026-A1-001 بعد تهيئة البيانات) للتأكد من صحة الشهادة.',
   verifyButton: 'تحقق من الرمز',
   faqTitle: 'الأسئلة الشائعة',
-  footerRights: 'ألم — العربية بكل سهولة',
+  footerRights: 'أكاديمية Arabic Best Class — تعلّم، تحدّث، أنجز!',
   footerPrivacy: 'سياسة الخصوصية والبيانات',
   footerChildSafety: 'ضوابط حماية الأطفال',
   footerTerms: 'شروط التسجيل',
-  sandboxNotice: 'الحصص المباشرة تعمل فعلياً عبر Jitsi Meet · الدفع والبريد في الوضع التجريبي لحين الربط.',
+  sandboxNotice: 'الحصص المباشرة مدمجة داخل المنصة (فيديو وسبورة متزامنة) · الدفع والبريد في الوضع التجريبي لحين الربط.',
   loading: 'جارٍ التحميل...',
   save: 'حفظ التغييرات',
   cancel: 'إلغاء',

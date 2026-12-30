@@ -1,0 +1,15 @@
+You are rebuilding the website for "alm — Arabic Made Effortless" (ألف لام ميم), an online Arabic academy. Audience: 80%+ children aged 4-10 learning Arabic as non-native speakers, their parents, 20% adults/Qur'an learners.
+
+MANDATORY: Follow the attached ALM-IDENTITY-SPEC.md exactly and import alm-tokens.css variables for every color, font, radius, spacing and shadow. Use the attached approved logo image as-is (never redraw, recolor or stretch it) and the attached Letter Playground board as the visual reference for style, mascots, cards and stickers.
+
+NON-NEGOTIABLE RULES:
+1. Only the palette in the tokens. No new colors, no purple/blue gradients, no dark heavy design. Background ivory #FAF3DF, cards cream.
+2. Fonts: Baloo Bhaijaan 2 + Baloo 2 for display, IBM Plex Sans Arabic + Inter for body. Never letter-space Arabic.
+3. Mascots: Alif ا green the Friend, Lam ل gold the Helper, Meem م coral the Explorer — friendly letter characters with eyes/smile/arms, white sticker outline. Use them in hero, section headers, empty states and rewards. Letters must stay readable.
+4. One icon style only: rounded thick stroke, green, one gold/coral accent, inside tinted rounded blobs. No emoji icons, no mixed icon packs.
+5. Rounded everything (radius 12/20/28/pill), sticker badges, letter-confetti pattern at low opacity, dotted paths, wavy dividers. One mascot + one motif per section maximum — no clutter.
+6. English LTR primary with Arabic accents; working EN/عربي toggle flipping RTL. Never flip logo, numbers or progress direction.
+7. Touch targets >=44px, generous whitespace, max width 1200, fully responsive with mobile bottom nav.
+8. Feeling: playful AND prestigious — a premium kids academy parents trust. Not rigidly scholastic, not noisily childish.
+
+BUILD ORDER: 1) design tokens + base components (buttons, cards, inputs, badges, icons) 2) header/footer 3) homepage (hero with mascots, meet the letters, programs by age, lesson card mock, learning path, parents section, pricing, FAQ) 4) student dashboard + lesson page 5) parent portal. Show me each stage before continuing. Before finishing any screen, self-check it against the spec: colors, fonts, icons, radius, spacing, mascot use, RTL.

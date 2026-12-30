@@ -37,44 +37,44 @@ export function SeoHeadSync({ view }: SeoHeadSyncProps) {
 
     const viewTitles: Record<PortalView, { ar: string; en: string }> = {
       public: {
-        ar: 'ألم — العربية بكل سهولة | alm',
-        en: 'alm — Arabic Made Effortless | ألم',
+        ar: 'Arabic Best Class Academy — تعلّم، تحدّث، أنجز!',
+        en: 'Arabic Best Class Academy — Learn, Speak, Achieve!',
       },
       placement: {
-        ar: 'اختبار تحديد المستوى — ألم | alm',
-        en: 'Arabic Placement Test — alm | ألم',
+        ar: 'اختبار تحديد المستوى — Arabic Best Class',
+        en: 'Arabic Placement Test — Arabic Best Class',
       },
       onboarding: {
-        ar: 'إعداد خطة التعلم — ألم | alm',
-        en: 'Learning Setup — alm | ألم',
+        ar: 'إعداد خطة التعلم — Arabic Best Class',
+        en: 'Learning Setup — Arabic Best Class',
       },
       student: {
-        ar: 'بوابة الطالب — ألم | alm',
-        en: 'Student Portal — alm | ألم',
+        ar: 'بوابة الطالب — Arabic Best Class',
+        en: 'Student Portal — Arabic Best Class',
       },
       parent: {
-        ar: 'بوابة ولي الأمر — ألم | alm',
-        en: 'Parent Oversight Portal — alm | ألم',
+        ar: 'بوابة ولي الأمر — Arabic Best Class',
+        en: 'Parent Oversight Portal — Arabic Best Class',
       },
       teacher: {
-        ar: 'بوابة المعلم — ألم | alm',
-        en: 'Educator Portal — alm | ألم',
+        ar: 'بوابة المعلم — Arabic Best Class',
+        en: 'Educator Portal — Arabic Best Class',
       },
       admin: {
-        ar: 'لوحة التحكم الإدارية — ألم | alm',
-        en: 'Admin Console — alm | ألم',
+        ar: 'لوحة التحكم الإدارية — Arabic Best Class',
+        en: 'Admin Console — Arabic Best Class',
       },
       finance: {
-        ar: 'الإدارة المالية — ألم | alm',
-        en: 'Finance Portal — alm | ألم',
+        ar: 'الإدارة المالية — Arabic Best Class',
+        en: 'Finance Portal — Arabic Best Class',
       },
     };
 
     const title = viewTitles[view]?.[lang] || viewTitles.public[lang];
     const description =
       lang === 'ar'
-        ? 'أتقن العربية الفصحى مع منصة ألم للأطفال والبالغين: مناهج متدرجة وفق CEFR، نطق صوتي وتدريب كتابة تفاعلي، وحصص مباشرة.'
-        : 'Master Modern Standard Arabic with alm (ألم). Structured CEFR courses, live classes, interactive speech & tracing for kids and adults.';
+        ? 'دروس عربية لجميع الأعمار مع أكاديمية Arabic Best Class: حصص فردية مباشرة مع معلمين ناطقين بالعربية، خط عربي، ثقافة، وتلاوة قرآن.'
+        : 'Arabic Classes for All Ages. Learning Arabic was never this easy and fun! Live 1:1 lessons with native teachers at Arabic Best Class Academy.';
 
     document.title = title;
     upsertCanonical(canonicalUrl);

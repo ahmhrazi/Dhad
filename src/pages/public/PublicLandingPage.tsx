@@ -15,13 +15,13 @@ import {
   Calendar,
   Check,
   ChevronDown,
-  CreditCard,
   Globe2,
   GraduationCap,
   LogOut,
   Mail,
   Menu,
   Palette,
+  Quote,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -65,6 +65,7 @@ import {
 } from '@/src/components/ui/MotionPrimitives';
 import { ProgramDetailsView } from '@/src/components/public/ProgramDetailsView';
 import { PWAInstallButton } from '@/src/components/ui/PWAComponents';
+import { AlmMascotTrio, AlmWaveDivider } from '@/src/components/ui/AlmMascots';
 
 interface PublicLandingPageProps {
   programs: Program[];
@@ -97,6 +98,7 @@ interface CourseTierCard {
   price: string;
   featured?: boolean;
   headerBgClass: string;
+  headerTextClass?: string;
   accentTextClass: string;
   targetProgramSlug: string;
   featuresAr: string[];
@@ -330,43 +332,45 @@ export function PublicLandingPage({
   const valuePillars = [
     {
       icon: UserCheck,
-      title: isAr ? 'تعلّم مخصّص لك' : 'Personalized Learning',
+      title: isAr ? 'تعلّم مخصّص لك' : 'PERSONALIZED LEARNING',
       desc: isAr
-        ? 'نُصمّم الدروس والجدول وفق مستوى الطالب وعمره وأهدافه الخاصة مع متابعة مستمرة.'
-        : 'Lessons and pace adapt to each learner’s age, goals, and personal weekly schedule.',
+        ? 'أنت تصمّم أهدافك ونحن نجعلها قابلة للتحقيق في الوقت الذي يناسبك.'
+        : 'You design the goals and we make them achievable on your own time.',
     },
     {
       icon: Palette,
-      title: isAr ? 'اللغة والثقافة العربية' : 'Arabic Language & Culture',
+      title: isAr ? 'اللغة والثقافة العربية' : 'ARABIC LANGUAGE AND CULTURE',
       desc: isAr
-        ? 'نجمع بين إتقان الفصحى والخط العربي والقصص والتراث لتبقى تجربة التعلّم ممتعة وحيّة.'
-        : 'We unite Modern Standard Arabic with calligraphy, stories, history, and living culture.',
+        ? 'نبني ثقتك لتتواصل بنجاح في كل مكان وتتعرف على جمال الثقافة العربية.'
+        : 'We build your confidence to communicate successfully everywhere.',
     },
     {
       icon: GraduationCap,
-      title: isAr ? 'الأدوات الصحيحة للتقدّم' : 'The Right Tools for Progress',
+      title: isAr ? 'الأدوات الصحيحة للتقدّم' : 'THE RIGHT TOOLS FOR PROGRESS',
       desc: isAr
-        ? 'منصة تعليمية منظّمة بنطق عربي واضح واختبار تحديد مستوى وتقارير تقدّم لأولياء الأمور.'
-        : 'Clear audio pronunciation, structured level placement, and transparent progress tracking.',
+        ? 'يتكوّن منهجنا من أساليب تعليمية إبداعية تجعل رحلتك ممتعة ومثمرة.'
+        : 'Our curriculum is made up of creative teaching approaches to make a fun journey.',
     },
   ];
 
   const planFeatures = isAr
     ? [
-        '12 حصة شهرية (3 حصص أسبوعياً × 45 دقيقة)',
-        'حصص فردية مباشرة 1:1 مع معلم ناطق بالعربية',
-        'أنشطة ثقافية متنوعة: الخط، القصص، التاريخ والفنون',
-        'تلاوة القرآن الكريم وحفظه (اختياري حسب رغبة الطالب)',
-        'قراءة وكتابة مشكولة مع نطق صوتي واضح',
-        'مناسب من المبتدئ التام حتى المستوى المتقدم',
+        '12 حصة شهرية (3 مرات أسبوعياً / 45 دقيقة لكل جلسة)',
+        'دروس فردية مباشرة 1:1 مع معلم ناطق بالعربية',
+        'دروس أسبوعية موضوعية تركز على الفنون والتاريخ والموسيقى',
+        'تلاوة القرآن الكريم وحفظه',
+        'تمارين القراءة والكتابة',
+        'نماذج وقوالب للخط العربي',
+        'مستويات دراسية من المبتدئ حتى المتقدم',
       ]
     : [
-        '12 monthly classes (3× per week · 45 minutes)',
-        'Live 1:1 sessions with native Arabic educators',
-        'Themed cultural activities: calligraphy, stories & history',
-        'Optional Quranic recitation & memorization support',
-        'Vowelized reading, writing, and crisp native audio',
-        'Tailored tracks from complete beginner to advanced',
+        '12 monthly classes (3 times a week / 45 minutes each session)',
+        'One to one lessons with a native speaker teacher',
+        'Weekly themed lessons focused on arts, history, and music',
+        'Quranic recitation and memorization',
+        'Reading and writing exercises',
+        'Calligraphy templates',
+        'Beginner to advanced class levels',
       ];
 
   const courseTiers: CourseTierCard[] = [
@@ -382,8 +386,9 @@ export function PublicLandingPage({
       summaryEn:
         'Ideal for beginners and children building confidence in script, vowels, reading, and everyday phrases.',
       price: '$59.99',
-      headerBgClass: 'bg-abc-green-deep',
-      accentTextClass: 'text-abc-green-deep',
+      headerBgClass: 'bg-[#86C770]',
+      headerTextClass: 'text-white',
+      accentTextClass: 'text-[#6FB358]',
       targetProgramSlug: 'msa-foundations-kids',
       featuresAr: [
         'تعلّم الحروف العربية والخط العربي الأساسي',
@@ -413,8 +418,9 @@ export function PublicLandingPage({
         'Designed for learners ready to hold fluent conversations, expand vocabulary, and read longer texts.',
       price: '$59.99',
       featured: true,
-      headerBgClass: 'bg-abc-olive',
-      accentTextClass: 'text-abc-olive',
+      headerBgClass: 'bg-[#E6BE29]',
+      headerTextClass: 'text-[#3A3A3A]',
+      accentTextClass: 'text-[#86C770]',
       targetProgramSlug: 'msa-mastery-adults',
       featuresAr: [
         'نطق سلس وتطوير الثقة في المحادثة اليومية',
@@ -443,8 +449,9 @@ export function PublicLandingPage({
       summaryEn:
         'For dedicated learners mastering technical prose, media Arabic, formal rhetoric, and public speaking.',
       price: '$59.99',
-      headerBgClass: 'bg-abc-green-dark',
-      accentTextClass: 'text-abc-green-dark',
+      headerBgClass: 'bg-[#91B187]',
+      headerTextClass: 'text-white',
+      accentTextClass: 'text-[#6FB358]',
       targetProgramSlug: 'msa-mastery-adults',
       featuresAr: [
         'مهارات الكتابة المتقدمة والتعبير الرسمي والأكاديمي',
@@ -465,56 +472,49 @@ export function PublicLandingPage({
 
   const keyBenefits = [
     {
-      icon: Calendar,
-      title: isAr ? 'جدول مرن يناسبك' : 'Classes Tailored to Your Schedule',
-      desc: isAr
-        ? 'اختر الأوقات التي تناسبك أو تناسب عائلتك مع توافق تلقائي مع منطقتك الزمنية.'
-        : 'Pick lesson slots that fit your family routine with automatic timezone matching.',
-    },
-    {
-      icon: CreditCard,
-      title: isAr ? 'خيارات دفع مرنة وآمنة' : 'All Types of Payments',
-      desc: isAr
-        ? 'إدارة اشتراك واضحة وآمنة مع عزل كامل لصفحات الدفع عن حسابات الأطفال.'
-        : 'Clear billing options with payment controls strictly hidden from child accounts.',
-    },
-    {
       icon: BookOpen,
-      title: isAr ? 'أنشطة تعلّم فريدة' : 'Unique Learning Activities',
+      title: isAr ? 'مهارات عملية متكاملة' : 'RELEVANT SKILLS',
       desc: isAr
-        ? 'محتوى ثري يمزج القراءة المشكولة والقصص والخط العربي والمحادثة الحيّة.'
-        : 'Engaging lessons blending stories, calligraphy, culture, and live conversation.',
+        ? 'يتألف منهجنا من مستويات مختلفة تركز على مهارات أساسية مثل قواعد اللغة والخط العربي والقراءة والنطق ومخارج الحروف والطلاقة في التحدّث.'
+        : 'Our curriculum is made up of different levels that focus on certain skills such as grammar and calligraphy rules, reading, pronunciation, articulation of sounds, and fluent speech.',
+    },
+    {
+      icon: Sparkles,
+      title: isAr ? 'تعلّم تفاعلي ممتع' : 'INTERACTIVE LEARNING',
+      desc: isAr
+        ? 'نقدّم التعليم عبر الإنترنت لكن منصتنا تعزّز التجربة الشاملة لكل طالب. نحرص على أن ترتقي مواردنا إلى تطلعاتكم بأفضل صورة إيجابية.'
+        : 'We teach online but our platform enhances the overall experience for each student. We make sure that our resources meet your expectations in the most positive way.',
     },
     {
       icon: Users,
-      title: isAr ? 'حصص فردية مع ناطقين بالعربية' : '1:1 Classes with Native Speakers',
+      title: isAr ? 'معايير تعليمية رفيعة' : 'LEARNING STANDARDS',
       desc: isAr
-        ? 'تعلّم مباشرة مع معلمين مؤهلين يجمعون بين إتقان الفصحى والقدرة على الشرح المبسط.'
-        : 'Study directly with vetted native educators skilled at explaining Arabic clearly.',
+        ? 'تحصل على 12 حصة فردية شهرياً مع معلم. يمتلك معلمونا خلفيات خبرات متنوّعة وقدرة على إعداد خطط دراسية مخصّصة لك.'
+        : 'You have over 12 one to one monthly lessons with a teacher. Our teachers have different expertise backgrounds, and they have the experience to create personalized study plans.',
     },
   ];
 
   const enrollmentSteps = [
     {
       num: '01',
-      title: isAr ? 'سجّل حسابك' : 'Register',
+      title: isAr ? 'سجّل عبر القائمة' : 'Register',
       desc: isAr
-        ? 'أنشئ حسابك المجاني في دقائق، وأضف ملف طفلك إذا كنت ولي أمر.'
-        : 'Create your free account in minutes and link a child profile if enrolling a student.',
+        ? 'اضغط على زر التسجيل من خيارات القائمة واملأ نموذج البيانات.'
+        : 'Click Register from the menu options and fill up the form.',
     },
     {
       num: '02',
-      title: isAr ? 'حدّد مستواك وموعدك' : 'Meet & Place Your Level',
+      title: isAr ? 'احجز لقاء التعارف' : 'Schedule Your Meet & Greet',
       desc: isAr
-        ? 'أجرِ اختبار تحديد المستوى السريع واختر الموعد الأنسب للتعارف مع الأكاديمية.'
-        : 'Complete a short placement check and choose a convenient time for your virtual meet.',
+        ? 'حدّد موعد أول لقاء افتراضي للتعرّف أكثر على البرنامج والالتحاق بالمستوى الدراسي المناسب.'
+        : 'Schedule your first virtual meet and greet to learn more about the program and enroll in the correct class level.',
     },
     {
       num: '03',
-      title: isAr ? 'ابدأ حصتك المجانية' : 'Start Your Free Trial',
+      title: isAr ? 'ابدأ تجربتك المجانية' : 'Start Your Free Trial',
       desc: isAr
-        ? 'التقِ بمعلمك المخصص واستمتع بأولى حصصك الفردية قبل أي التزام مالي.'
-        : 'Meet your assigned teacher and enjoy your first live 1:1 lesson completely free.',
+        ? 'ابدأ حصتك التجريبية المجانية، وتعرّف على معلمك، وانطلق في رحلة ممتعة!'
+        : 'Start your free trial, meet your teacher, and embark in a fun journey!',
     },
   ];
 
@@ -690,35 +690,32 @@ export function PublicLandingPage({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-white text-abc-charcoal overflow-x-clip">
-        {/* Clean 3-Zone Top Bar (Translucent over Sana'a Hero -> Crisp White on Scroll) */}
+      <div className="min-h-screen bg-alm-ivory text-alm-ink overflow-x-clip">
+        {/* Clean 3-Zone Top Bar (Translucent over Hero -> Warm Ivory on Scroll) */}
         <header
-          className={`fixed top-0 inset-x-0 z-40 transition-all duration-250 ${
+          className={`fixed top-0 inset-x-0 z-40 transition-all duration-250 bg-[#91B187] text-white ${
             headerScrolled
-              ? 'bg-white/95 backdrop-blur-md border-b border-abc-sage-border shadow-[0_2px_16px_rgba(44,80,38,0.06)] text-abc-charcoal'
-              : 'bg-gradient-to-b from-black/55 to-transparent text-white'
+              ? 'shadow-[0_4px_20px_rgba(0,0,0,0.12)]'
+              : 'shadow-[0_0_24px_rgba(0,0,0,0.10)]'
           }`}
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-6">
-            {/* Zone 1: Brand Wordmark */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[76px] flex items-center justify-between gap-6">
+            {/* Zone 1: Brand Logo (exact white logo on #91B187 sage bar matching previous site) */}
             <a
               href="#top"
-              className="flex items-center gap-2.5 shrink-0 whitespace-nowrap focus-visible:rounded-lg"
+              className="flex items-center gap-2.5 shrink-0 whitespace-nowrap focus-visible:rounded-full"
             >
-              <AcademyLogoMark size={40} />
-              <span
-                className={`font-display-editorial font-bold text-xl leading-none transition-colors ${
-                  headerScrolled ? 'text-abc-green-dark' : 'text-white'
-                }`}
-              >
-                {t.brandName}
-              </span>
+              <img
+                src="/assets/abc/abc-logo-white.png"
+                alt="Arabic Best Class Academy"
+                className="h-11 sm:h-12 w-auto object-contain select-none"
+              />
             </a>
 
-            {/* Zone 2: Clean Single-Line Nav Links with Sliding Active Indicator */}
+            {/* Zone 2: Clean Single-Line Nav Links */}
             <nav
               aria-label="Primary navigation"
-              className="hidden lg:flex items-center gap-8 text-sm font-medium"
+              className="hidden lg:flex items-center gap-2 text-[15px] font-extrabold"
             >
               {navLinks.map((link) => {
                 const isActive = activeNavHref === link.href;
@@ -726,26 +723,13 @@ export function PublicLandingPage({
                   <a
                     key={link.href}
                     href={link.href}
-                    className={`relative whitespace-nowrap shrink-0 transition-colors py-1.5 ${
-                      headerScrolled
-                        ? isActive
-                          ? 'text-abc-green-deep'
-                          : 'text-abc-charcoal/80 hover:text-abc-green-deep'
-                        : isActive
-                        ? 'text-white'
-                        : 'text-white/85 hover:text-white'
+                    className={`relative whitespace-nowrap shrink-0 transition-colors px-3.5 py-2 rounded-full ${
+                      isActive
+                        ? 'text-white bg-white/20'
+                        : 'text-white/95 hover:text-white hover:bg-white/15'
                     }`}
                   >
                     <span>{link.label}</span>
-                    {isActive && (
-                      <motion.span
-                        layoutId="abc-nav-active-underline"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full ${
-                          headerScrolled ? 'bg-abc-green-deep' : 'bg-abc-gold'
-                        }`}
-                      />
-                    )}
                   </a>
                 );
               })}
@@ -753,24 +737,14 @@ export function PublicLandingPage({
 
             {/* Zone 3: Language Switch + Primary Action */}
             <div className="flex items-center gap-2.5 shrink-0">
-              <LanguageToggle
-                className={
-                  headerScrolled
-                    ? 'hidden sm:inline-flex'
-                    : 'hidden sm:inline-flex !bg-white/15 !border-white/30 !text-white hover:!bg-white/25'
-                }
-              />
+              <LanguageToggle className="hidden sm:inline-flex !bg-white/18 !border-white/40 !text-white hover:!bg-white/28" />
 
               {isAuthenticated ? (
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={isAdmin && onOpenAdmin ? onOpenAdmin : onOpenPortal}
-                    className={`hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      headerScrolled
-                        ? 'bg-abc-green-deep text-white hover:bg-abc-green-dark'
-                        : 'bg-abc-gold text-abc-charcoal hover:bg-abc-gold-bright'
-                    }`}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer min-h-[44px] shadow-[var(--shadow-sm)] hover:-translate-y-0.5 bg-[#E6BE29] text-[#3A3A3A] hover:bg-[#FCDC64]"
                   >
                     {isAdmin && onOpenAdmin && <ShieldCheck className="w-4 h-4 shrink-0" />}
                     <span>
@@ -787,11 +761,7 @@ export function PublicLandingPage({
                       onClick={onSignOut}
                       aria-label={t.signOut}
                       title={userEmail ? `${t.signOut} (${userEmail})` : t.signOut}
-                      className={`hidden sm:inline-flex p-2 rounded-lg transition-colors cursor-pointer ${
-                        headerScrolled
-                          ? 'text-abc-muted hover:text-academy-error hover:bg-abc-sage-soft'
-                          : 'text-white/85 hover:text-white hover:bg-white/15'
-                      }`}
+                      className="hidden sm:inline-flex p-2 rounded-full transition-colors cursor-pointer min-h-[42px] min-w-[42px] items-center justify-center text-white/90 hover:text-white hover:bg-white/15"
                     >
                       <LogOut className="w-4 h-4" />
                     </button>
@@ -801,11 +771,7 @@ export function PublicLandingPage({
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className={`hidden sm:inline-flex items-center justify-center px-5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    headerScrolled
-                      ? 'bg-abc-green-deep text-white hover:bg-abc-green-dark'
-                      : 'bg-abc-gold text-abc-charcoal hover:bg-abc-gold-bright'
-                  }`}
+                  className="hidden sm:inline-flex items-center justify-center px-5 py-2.5 rounded-full text-sm font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer min-h-[44px] bg-[#E6BE29] text-[#3A3A3A] shadow-[var(--shadow-sm)] hover:-translate-y-0.5 hover:bg-[#FCDC64]"
                 >
                   {isAr ? 'تسجيل الدخول' : 'Log In'}
                 </button>
@@ -815,18 +781,14 @@ export function PublicLandingPage({
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className={`lg:hidden p-2 rounded-lg border transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center ${
-                  headerScrolled
-                    ? 'border-abc-sage-border text-abc-charcoal hover:bg-abc-sage-soft'
-                    : 'border-white/35 text-white hover:bg-white/15'
-                }`}
+                className="lg:hidden p-2 rounded-full border border-white/40 text-white hover:bg-white/15 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
               >
                 <Menu className="w-5 h-5" />
               </button>
             </div>
           </div>
           <div className={`transition-opacity duration-300 ${headerScrolled ? 'opacity-100' : 'opacity-0'}`}>
-            <ScrollProgressRail className="bg-gradient-to-r from-abc-green-deep via-abc-sage to-abc-gold" />
+            <ScrollProgressRail className="bg-gradient-to-r from-[#86C770] via-[#FCDC64] to-[#E6BE29]" />
           </div>
         </header>
 
@@ -967,26 +929,26 @@ export function PublicLandingPage({
             })}
           </motion.div>
 
-          {/* Measured Warm Charcoal-Forest Contrast Scrim */}
+          {/* Bright Soft-Sage Overlay (exact previous site atmosphere — light, open & welcoming) */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-[#162216]/72 via-[#1a2919]/58 to-[#142014]/82"
+            className="absolute inset-0 bg-gradient-to-b from-[#91B187]/62 via-[#86C770]/44 to-[#789D6D]/70"
           />
 
           {/* Centered Confident Hero Copy with Scroll-Linked Depth Lift */}
           <motion.div
             style={{ y: heroContentY, opacity: heroContentOpacity }}
-            className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-24 text-center text-white space-y-6 will-change-transform"
+            className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-28 text-center text-alm-ivory space-y-6 will-change-transform"
           >
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: DHAD_EASE }}
-              className="text-sm sm:text-base font-medium tracking-wide text-abc-gold-bright"
+              className="text-sm sm:text-base font-semibold text-alm-gold"
             >
               {isAr
-                ? 'أكاديمية ألم · تعلّم العربية ولغة القرآن لجميع الأعمار'
-                : 'alm Academy · Arabic & Quranic Foundations for All Ages'}
+                ? 'أكاديمية Arabic Best Class · تعلّم، تحدّث، أنجز!'
+                : 'Arabic Best Class Academy · Learn, Speak, Achieve!'}
             </motion.p>
 
             <div className="overflow-hidden">
@@ -994,11 +956,11 @@ export function PublicLandingPage({
                 initial={{ opacity: 0, y: '28%' }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.08, ease: DHAD_EASE }}
-                className="font-display-editorial text-[clamp(2.35rem,5vw,4.1rem)] font-bold leading-[1.15] text-white"
+                className="font-display-editorial text-[clamp(2.25rem,4.9vw,4rem)] font-bold leading-[1.18] tracking-tight text-alm-ivory"
               >
                 {isAr
-                  ? 'أنت تحدّد أهدافك، ونحن نُنجز الباقي'
-                  : 'You Define Your Goals, We Do the Rest.'}
+                  ? 'دروس عربية لجميع الأعمار'
+                  : 'ARABIC CLASSES FOR ALL AGES'}
               </motion.h1>
             </div>
 
@@ -1006,11 +968,11 @@ export function PublicLandingPage({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.2, ease: DHAD_EASE }}
-              className="text-base sm:text-xl text-white/90 leading-relaxed max-w-2xl mx-auto"
+              className="text-base sm:text-xl font-bold text-alm-ivory/95 leading-relaxed max-w-2xl mx-auto"
             >
               {isAr
-                ? 'بوابة دافئة ومبسّطة لغير الناطقين بالعربية والمسلمين حول العالم — حصص فردية مباشرة مع معلمين متقنين وشرح واضح.'
-                : 'A welcoming, structured path for Muslims and non-native learners worldwide — live 1:1 classes with caring native educators.'}
+                ? 'تعلّم العربية لم يكن أبداً بهذه السهولة والمتعة!'
+                : 'LEARNING ARABIC WAS NEVER THIS EASY AND FUN!'}
             </motion.p>
 
             <motion.div
@@ -1024,9 +986,9 @@ export function PublicLandingPage({
                 whileHover={{ y: -2, scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={onStartPlacement}
-                className="abc-btn-shimmer group inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_14px_30px_rgba(0,0,0,0.28)] transition-colors duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
+                className="abc-btn-shimmer group inline-flex items-center justify-center gap-2.5 px-9 py-3.5 rounded-full bg-[#E6BE29] hover:bg-[#FCDC64] text-[#3A3A3A] font-extrabold text-base shadow-[var(--shadow-md)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[54px]"
               >
-                <span>{isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}</span>
+                <span>{isAr ? 'تجربة مجانية' : 'FREE TRIAL'}</span>
                 <ArrowRight
                   className={`w-4 h-4 transition-transform duration-200 ${
                     isAr ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'
@@ -1038,7 +1000,7 @@ export function PublicLandingPage({
                 href="#classes"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                className="inline-flex items-center justify-center px-6 py-3 rounded-lg border border-white/50 text-white hover:bg-white/15 hover:border-white/80 font-semibold text-sm sm:text-base transition-colors whitespace-nowrap min-h-[48px]"
+                className="inline-flex items-center justify-center px-7 py-3 rounded-full border-2 border-white bg-white/95 text-[#6FB358] hover:bg-white font-extrabold text-sm sm:text-base shadow-[var(--shadow-md)] transition-all whitespace-nowrap min-h-[54px]"
               >
                 {isAr ? 'استعرض المستويات' : 'Explore Classes'}
               </motion.a>
@@ -1059,7 +1021,7 @@ export function PublicLandingPage({
           </motion.div>
 
           {/* Quiet Scene Caption + Auto-Filling Progress Bar Reel Switcher */}
-          <div className="absolute bottom-7 inset-x-0 z-10 flex flex-col items-center gap-3 px-4">
+          <div className="absolute bottom-11 sm:bottom-14 inset-x-0 z-10 flex flex-col items-center gap-3 px-4">
             <AnimatePresence mode="wait">
               <motion.span
                 key={heroSlides[activeHeroSlide].id}
@@ -1067,7 +1029,7 @@ export function PublicLandingPage({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.32, ease: DHAD_EASE }}
-                className="text-xs font-medium text-white/85 tracking-wide text-center"
+                className="text-xs font-medium text-alm-ivory/85 text-center"
               >
                 {isAr
                   ? heroSlides[activeHeroSlide].captionAr
@@ -1093,7 +1055,7 @@ export function PublicLandingPage({
                     {isActive && (
                       <span
                         key={`${slide.id}-${activeHeroSlide}`}
-                        className="abc-hero-progress-fill absolute inset-0 rounded-full bg-abc-gold"
+                        className="abc-hero-progress-fill absolute inset-0 rounded-full bg-alm-gold"
                       />
                     )}
                   </button>
@@ -1108,37 +1070,44 @@ export function PublicLandingPage({
             aria-label={isAr ? 'اكتشف المزيد' : 'Scroll down to explore'}
             animate={{ y: [0, 6, 0] }}
             transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-            className="hidden md:flex absolute bottom-6 end-8 z-10 w-9 h-9 rounded-full border border-white/30 text-white/80 hover:text-white hover:border-white/70 items-center justify-center transition-colors"
+            className="hidden md:flex absolute bottom-12 end-8 z-10 w-10 h-10 rounded-full border border-alm-ivory/35 text-alm-ivory/85 hover:text-alm-ivory hover:border-alm-ivory/75 items-center justify-center transition-colors"
           >
             <ChevronDown className="w-4 h-4" />
           </motion.a>
 
-          {/* Subtle Botanical Sage Base Accent Line */}
-          <div
-            aria-hidden="true"
-            className="absolute bottom-0 inset-x-0 h-1.5 bg-gradient-to-r from-abc-green-deep via-abc-sage to-abc-olive"
-          />
+          {/* Wave Transition into Clean White Canvas */}
+          <div className="absolute -bottom-px inset-x-0 z-10">
+            <AlmWaveDivider fill="#FFFFFF" />
+          </div>
         </section>
 
-        {/* 2. Three Value Pillars Strip */}
-        <section id="pillars" className="bg-white border-b border-abc-sage-border/80">
+        {/* 2. Three Value Pillars Strip (clean #FFFFFF matching previous site) */}
+        <section id="pillars" className="bg-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-            <div className="grid md:grid-cols-3 gap-10 lg:gap-12">
+            <div className="grid md:grid-cols-3 gap-7 lg:gap-8">
               {valuePillars.map((pillar, idx) => {
                 const Icon = pillar.icon;
+                const blobTone =
+                  idx === 0
+                    ? 'bg-[#F2F7F0] text-[#86C770] group-hover:bg-[#86C770] group-hover:text-white'
+                    : idx === 1
+                    ? 'bg-[#FEF8DF] text-[#E6BE29] group-hover:bg-[#E6BE29] group-hover:text-[#3A3A3A]'
+                    : 'bg-[#F2F7F0] text-[#91B187] group-hover:bg-[#91B187] group-hover:text-white';
                 return (
                   <EditorialReveal
                     key={pillar.title}
                     delay={idx * 0.1}
-                    className="group text-center space-y-3.5 px-4 py-5 rounded-2xl transition-all duration-300 hover:bg-abc-sage-mist hover:-translate-y-1"
+                    className="group sticker-card text-center space-y-3.5 px-6 py-8 transition-all duration-300 hover:-translate-y-1.5"
                   >
-                    <div className="mx-auto w-14 h-14 rounded-2xl bg-abc-sage-soft text-abc-green-deep flex items-center justify-center transition-all duration-300 group-hover:bg-abc-green-deep group-hover:text-white group-hover:scale-105 group-hover:shadow-[0_12px_24px_rgba(61,110,53,0.22)]">
-                      <Icon className="w-7 h-7" strokeWidth={1.75} />
+                    <div
+                      className={`mx-auto w-16 h-16 arch-sm flex items-center justify-center transition-all duration-300 group-hover:scale-105 ${blobTone}`}
+                    >
+                      <Icon className="w-7 h-7" strokeWidth={2} />
                     </div>
-                    <h2 className="font-display-editorial text-xl font-bold text-abc-charcoal group-hover:text-abc-green-dark transition-colors">
+                    <h2 className="font-display-editorial text-2xl font-extrabold text-[#3A3A3A] group-hover:text-[#86C770] transition-colors">
                       {pillar.title}
                     </h2>
-                    <p className="text-sm sm:text-[15px] text-abc-muted leading-relaxed max-w-sm mx-auto">
+                    <p className="text-sm sm:text-[15px] font-semibold text-[#7A7A7A] leading-relaxed max-w-sm mx-auto">
                       {pillar.desc}
                     </p>
                   </EditorialReveal>
@@ -1148,12 +1117,12 @@ export function PublicLandingPage({
           </div>
         </section>
 
-        {/* 3. Simple Monthly Plan Spotlight ($59.99 / mo) */}
-        <section id="pricing" className="bg-abc-sage-mist abc-botanical-dots border-b border-abc-sage-border/80">
+        {/* 3. Simple Monthly Plan Spotlight ($59.99 / mo — clean #FAFAFA matching previous site) */}
+        <section id="pricing" className="bg-[#FAFAFA] border-y border-[#EDEDED]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
             <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
               <EditorialReveal className="lg:col-span-6 space-y-6">
-                <p className="text-sm font-semibold text-abc-green-deep">
+                <p className="text-sm font-extrabold text-[#86C770]">
                   {isAr ? 'الباقة الشهرية الموحّدة' : 'Simple Monthly Plan'}
                 </p>
 
@@ -1200,9 +1169,9 @@ export function PublicLandingPage({
                     whileHover={{ y: -2, scale: 1.02 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => onSelectPlan(featuredMonthlyPlan)}
-                    className="abc-btn-shimmer group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-sm sm:text-base shadow-[0_8px_20px_rgba(230,190,41,0.28)] transition-colors duration-200 cursor-pointer whitespace-nowrap min-h-[46px]"
+                    className="abc-btn-shimmer group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#E6BE29] hover:bg-[#FCDC64] text-[#3A3A3A] font-extrabold text-sm sm:text-base shadow-[var(--shadow-md)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[54px]"
                   >
-                    <span>{isAr ? 'احجز تجربتك المجانية' : 'Claim Free Trial'}</span>
+                    <span>{isAr ? 'تجربة مجانية' : 'FREE TRIAL'}</span>
                     <ArrowRight
                       className={`w-4 h-4 transition-transform duration-200 ${
                         isAr ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'
@@ -1213,7 +1182,7 @@ export function PublicLandingPage({
                   <button
                     type="button"
                     onClick={onStartPlacement}
-                    className="text-sm font-semibold text-abc-green-deep hover:text-abc-green-dark underline underline-offset-4 cursor-pointer"
+                    className="text-sm font-semibold text-alm-green hover:text-alm-green-dark underline underline-offset-4 cursor-pointer min-h-[44px]"
                   >
                     {isAr ? 'أو حدّد مستواك أولاً' : 'Or take placement check'}
                   </button>
@@ -1229,23 +1198,23 @@ export function PublicLandingPage({
                       : 'Smiling children learning Arabic together with an illustrated storybook and tablet'
                   }
                   strength={28}
-                  className="aspect-[4/3] w-full rounded-2xl bg-gradient-to-br from-abc-sage-soft to-abc-olive-soft shadow-[0_24px_60px_rgba(44,80,38,0.14)]"
+                  className="aspect-[4/3] w-full rounded-[28px] border-[3px] border-alm-cream bg-alm-gold-tint shadow-[var(--alm-shadow-card)]"
                 />
                 <motion.div
                   initial={{ opacity: 0, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 'some' }}
                   transition={{ duration: 0.65, delay: 0.25, ease: DHAD_EASE }}
-                  className="hidden sm:flex items-center gap-3 absolute -bottom-5 start-5 bg-white/95 backdrop-blur-md border border-abc-sage-border rounded-xl px-4 py-3 shadow-[0_14px_34px_rgba(44,80,38,0.12)]"
+                  className="hidden sm:flex items-center gap-3 absolute -bottom-5 start-5 bg-alm-cream/98 backdrop-blur-md border-2 border-alm-green-tint rounded-[20px] px-4 py-3 shadow-[var(--alm-shadow-card)]"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-abc-sage-soft text-abc-green-deep flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-[12px] bg-alm-teal-tint text-alm-teal flex items-center justify-center shrink-0">
                     <Calendar className="w-4 h-4" />
                   </div>
                   <div className="text-xs leading-snug">
-                    <div className="font-bold text-abc-charcoal tabular-nums">
+                    <div className="font-bold text-alm-ink tabular-nums">
                       {isAr ? '12 حصة · 45 دقيقة' : '12 Classes · 45 min'}
                     </div>
-                    <div className="text-abc-muted">
+                    <div className="text-alm-muted">
                       {isAr ? 'فردي مباشر 1:1 مع معلم عربي' : 'Live 1:1 with native teacher'}
                     </div>
                   </div>
@@ -1255,17 +1224,17 @@ export function PublicLandingPage({
           </div>
         </section>
 
-        {/* 4. Three-Tier Course Cards: Arabic 100 / 200 / 300 with Free Trial Badge */}
-        <section id="classes" className="bg-white border-b border-abc-sage-border/80">
+        {/* 4. Three-Tier Course Cards: Arabic 100 / 200 / 300 (clean #FFFFFF matching previous site) */}
+        <section id="classes" className="bg-white border-b border-[#EDEDED]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 space-y-12">
             <EditorialReveal className="text-center max-w-2xl mx-auto space-y-3">
-              <p className="text-sm font-semibold text-abc-green-deep">
+              <p className="text-sm font-semibold text-alm-green">
                 {isAr ? 'اختر المسار المناسب لك' : 'Choose Your Level'}
               </p>
-              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal">
+              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-alm-ink">
                 {isAr ? 'مستويات تعلّم العربية' : 'Arabic Classes'}
               </h2>
-              <p className="text-sm sm:text-base text-abc-muted leading-relaxed">
+              <p className="text-sm sm:text-base text-alm-muted leading-relaxed">
                 {isAr
                   ? 'ثلاثة مستويات واضحة متدرجة من التأسيس حتى الطلاقة المتقدمة، وتبدأ جميعها بحصة تجريبية مجانية.'
                   : 'Three clear, progressive tiers from beginner foundations to advanced fluency—each starting with a free trial.'}
@@ -1273,32 +1242,38 @@ export function PublicLandingPage({
             </EditorialReveal>
 
             <div className="grid md:grid-cols-3 gap-7 items-stretch">
-              {courseTiers.map((tier, idx) => (
+              {courseTiers.map((tier, idx) => {
+                const isLightHeader = tier.headerTextClass === 'text-alm-ink';
+                return (
                 <EditorialReveal
                   key={tier.id}
                   delay={idx * 0.1}
                   className="flex flex-col h-full"
                 >
                   <motion.div
-                    whileHover={{ y: -8 }}
+                    whileHover={{ y: -6 }}
                     transition={{ type: 'spring', stiffness: 300, damping: 24 }}
                     className="flex flex-col h-full"
                   >
                     <SpotlightCard
-                      className={`flex flex-col h-full rounded-2xl overflow-hidden bg-white transition-shadow duration-300 ${
+                      className={`sticker-card flex flex-col h-full overflow-hidden transition-shadow duration-300 ${
                         tier.featured
-                          ? 'border-2 border-abc-olive shadow-[0_18px_46px_rgba(111,117,35,0.16)] hover:shadow-[0_28px_62px_rgba(111,117,35,0.22)]'
-                          : 'border border-abc-sage-border shadow-[0_10px_28px_rgba(44,80,38,0.06)] hover:shadow-[0_24px_52px_rgba(44,80,38,0.14)]'
+                          ? '!border-[var(--gold)] shadow-[var(--shadow-lg)]'
+                          : 'hover:shadow-[var(--shadow-lg)]'
                       }`}
                     >
                       {/* Clean Colored Level Header Band */}
-                      <div className={`${tier.headerBgClass} text-white px-6 py-7 space-y-2.5 text-center relative z-10`}>
-                        <div className="abc-badge-sheen inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-abc-gold text-abc-charcoal text-xs font-bold tracking-wide">
+                      <div className={`${tier.headerBgClass} ${tier.headerTextClass ?? 'text-alm-ivory'} px-6 py-7 space-y-2.5 text-center relative z-10`}>
+                        <div className={`abc-badge-sheen inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold ${
+                          isLightHeader
+                            ? 'bg-alm-cream text-alm-ink shadow-[0_2px_0_rgba(35,64,58,0.10)]'
+                            : 'bg-alm-gold text-alm-ink'
+                        }`}>
                           <Sparkles className="w-3.5 h-3.5 shrink-0" />
                           <span>{isAr ? 'تجربة مجانية' : 'Free Trial'}</span>
                         </div>
 
-                        <div className="font-mono text-xs tracking-widest text-white/85 pt-1">
+                        <div className={`font-mono text-xs tracking-widest pt-1 ${isLightHeader ? 'text-alm-ink/80' : 'text-alm-ivory/85'}`}>
                           {tier.code}
                         </div>
 
@@ -1306,7 +1281,7 @@ export function PublicLandingPage({
                           {isAr ? tier.levelLabelAr : tier.levelLabelEn}
                         </h3>
 
-                        <p className="text-xs sm:text-sm text-white/90">
+                        <p className={`text-xs sm:text-sm ${isLightHeader ? 'text-alm-ink/85' : 'text-alm-ivory/90'}`}>
                           {isAr ? tier.titleAr : tier.titleEn}
                         </p>
                       </div>
@@ -1314,7 +1289,7 @@ export function PublicLandingPage({
                       {/* Price + Features Body */}
                       <div className="p-6 sm:p-7 flex flex-col flex-1 justify-between gap-6 relative z-10">
                         <div className="space-y-5">
-                          <div className="text-center pb-5 border-b border-abc-sage-border">
+                          <div className="text-center pb-5 border-b border-alm-green-tint">
                             <div className="flex items-baseline justify-center gap-1.5">
                               <span
                                 className={`font-display-editorial text-3xl sm:text-4xl font-bold tabular-nums ${tier.accentTextClass}`}
@@ -1351,10 +1326,10 @@ export function PublicLandingPage({
                             type="button"
                             whileTap={{ scale: 0.97 }}
                             onClick={onStartPlacement}
-                            className={`w-full py-3 px-5 rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[44px] ${
+                            className={`w-full py-3 px-5 rounded-full text-sm font-bold transition-all cursor-pointer whitespace-nowrap min-h-[46px] ${
                               tier.featured
-                                ? 'abc-btn-shimmer bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal'
-                                : 'bg-abc-green-deep hover:bg-abc-green-dark text-white'
+                                ? 'abc-btn-shimmer bg-alm-gold hover:brightness-105 text-alm-ink shadow-[0_4px_0_rgba(35,64,58,0.14)]'
+                                : 'bg-alm-green hover:bg-alm-green-dark text-alm-ivory'
                             }`}
                           >
                             {isAr ? 'ابدأ تجربتك المجانية' : 'Start Free Trial'}
@@ -1363,7 +1338,7 @@ export function PublicLandingPage({
                           <button
                             type="button"
                             onClick={() => handleOpenSyllabus(tier.targetProgramSlug)}
-                            className="w-full py-1.5 text-xs font-semibold text-abc-muted hover:text-abc-green-deep transition-colors cursor-pointer"
+                            className="w-full py-1.5 text-xs font-semibold text-alm-muted hover:text-alm-green transition-colors cursor-pointer min-h-[36px]"
                           >
                             {isAr ? 'عرض تفاصيل المنهج' : 'View Full Syllabus'}
                           </button>
@@ -1372,53 +1347,77 @@ export function PublicLandingPage({
                     </SpotlightCard>
                   </motion.div>
                 </EditorialReveal>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* 5. Four Benefits Grid & Opposing Scroll-Parallax Dual Gallery */}
+        {/* 5. What Will Students Learn? (clean #FAFAFA matching previous site) */}
         <section
           id="benefits"
           ref={benefitsRef}
-          className="bg-abc-sage-soft border-b border-abc-sage-border/80 overflow-hidden"
+          className="bg-[#FAFAFA] overflow-hidden"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
             <div className="grid lg:grid-cols-12 gap-12 lg:gap-14 items-center">
               <EditorialReveal className="lg:col-span-6 space-y-8">
                 <div className="space-y-3">
                   <p className="text-sm font-semibold text-abc-green-deep">
-                    {isAr ? 'ماذا يتعلّم الطالب؟' : 'Why Learn With alm'}
+                    {isAr ? 'أكاديمية Arabic Best Class' : 'Arabic Best Class Academy'}
                   </p>
                   <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal leading-tight">
-                    {isAr
-                      ? 'تجربة عربية متكاملة تجمع المتعة بالنتائج الحقيقية'
-                      : 'Built for meaningful progress, culture, and flexibility.'}
+                    {isAr ? 'ماذا سيتعلّم الطلاب؟' : 'WHAT WILL STUDENTS LEARN?'}
                   </h2>
                 </div>
 
-                <div className="grid sm:grid-cols-2 gap-x-7 gap-y-8">
+                <div className="space-y-6">
                   {keyBenefits.map((item, idx) => {
                     const Icon = item.icon;
+                    const toneClass =
+                      idx % 3 === 0
+                        ? 'bg-alm-green-tint text-alm-green border-alm-green-tint group-hover:bg-alm-green group-hover:text-alm-ivory'
+                        : idx % 3 === 1
+                        ? 'bg-alm-gold-tint text-alm-ink border-alm-gold-tint group-hover:bg-alm-gold group-hover:text-alm-ink'
+                        : 'bg-alm-teal-tint text-alm-teal border-alm-teal-tint group-hover:bg-alm-teal group-hover:text-alm-ivory';
                     return (
-                      <EditorialReveal key={item.title} delay={idx * 0.07} y={16} className="group space-y-2.5">
-                        <div className="w-11 h-11 rounded-xl bg-white border border-abc-sage-border text-abc-green-deep flex items-center justify-center shadow-[0_2px_8px_rgba(44,80,38,0.05)] transition-all duration-300 group-hover:bg-abc-green-deep group-hover:text-white group-hover:border-abc-green-deep group-hover:-translate-y-0.5">
-                          <Icon className="w-5 h-5" strokeWidth={1.85} />
+                      <EditorialReveal key={item.title} delay={idx * 0.08} y={16} className="group flex items-start gap-4">
+                        <div className={`w-12 h-12 rounded-[16px] border flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(35,64,58,0.06)] transition-all duration-300 group-hover:-translate-y-0.5 ${toneClass}`}>
+                          <Icon className="w-5 h-5" strokeWidth={1.9} />
                         </div>
-                        <h3 className="font-semibold text-base text-abc-charcoal leading-snug">
-                          {item.title}
-                        </h3>
-                        <p className="text-sm text-abc-muted leading-relaxed">{item.desc}</p>
+                        <div className="space-y-1">
+                          <h3 className="font-display-editorial font-extrabold text-base sm:text-lg text-alm-ink leading-snug">
+                            {item.title}
+                          </h3>
+                          <p className="text-sm text-alm-muted leading-relaxed">{item.desc}</p>
+                        </div>
                       </EditorialReveal>
                     );
                   })}
+                </div>
+
+                <div className="pt-2">
+                  <motion.button
+                    type="button"
+                    whileHover={{ y: -2, scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={onStartPlacement}
+                    className="abc-btn-shimmer group inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-[var(--green)] hover:bg-[var(--green2)] text-white font-extrabold text-sm sm:text-base shadow-[var(--shadow-md)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[52px]"
+                  >
+                    <span>{isAr ? 'جرّب مجاناً الآن!' : 'TRY IT FOR FREE!'}</span>
+                    <ArrowRight
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        isAr ? 'rotate-180 group-hover:-translate-x-1' : 'group-hover:translate-x-1'
+                      }`}
+                    />
+                  </motion.button>
                 </div>
               </EditorialReveal>
 
               <div className="lg:col-span-6 grid sm:grid-cols-2 gap-5 items-stretch">
                 <motion.div
                   style={{ y: galleryFirstY }}
-                  className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[320px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-sage-mist to-abc-olive-soft shadow-[0_20px_44px_rgba(44,80,38,0.14)] will-change-transform group"
+                  className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[320px] rounded-[28px] border-[3px] border-alm-cream overflow-hidden bg-alm-gold-tint shadow-[var(--alm-shadow-card)] will-change-transform group"
                 >
                   <img
                     src={ACADEMY_IMAGES.liveTutoringPhoto}
@@ -1435,7 +1434,7 @@ export function PublicLandingPage({
                 </motion.div>
                 <motion.div
                   style={{ y: gallerySecondY }}
-                  className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[320px] rounded-2xl overflow-hidden bg-gradient-to-br from-abc-olive-soft to-abc-sage-mist shadow-[0_20px_44px_rgba(44,80,38,0.14)] will-change-transform group"
+                  className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[320px] rounded-[28px] border-[3px] border-alm-cream overflow-hidden bg-alm-teal-tint shadow-[var(--alm-shadow-card)] will-change-transform group"
                 >
                   <img
                     src={ACADEMY_IMAGES.cultureCalligraphy}
@@ -1455,24 +1454,27 @@ export function PublicLandingPage({
           </div>
         </section>
 
-        {/* Subtle Botanical Kinetic Calligraphy Ribbon */}
-        <div className="bg-abc-green-dark py-4 sm:py-5 border-b border-abc-sage/20">
+        {/* Subtle Sage Kinetic Calligraphy Ribbon (#90C681 matching previous site) */}
+        <div className="bg-[#90C681] py-4 sm:py-5">
           <KineticMarquee
             items={skillMarqueeItems}
-            textClassName="text-white/95"
-            secondaryClassName="text-abc-gold-bright/85"
-            diamondClassName="bg-abc-sage/70"
+            textClassName="text-white"
+            secondaryClassName="text-[#FCDC64]"
+            diamondClassName="bg-white/70"
           />
         </div>
 
-        {/* 6. Three-Step Journey with Scroll-Drawing Connector Line */}
-        <section id="journey" ref={journeyRef} className="bg-white border-b border-abc-sage-border/80">
+        {/* 6. Three-Step Journey (clean #FFFFFF matching previous site) */}
+        <section id="journey" ref={journeyRef} className="bg-white border-b border-[#EDEDED]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 space-y-12">
             <EditorialReveal className="text-center max-w-2xl mx-auto space-y-3">
-              <p className="text-sm font-semibold text-abc-green-deep">
+              <div className="flex justify-center pb-1">
+                <AlmMascotTrio size={46} />
+              </div>
+              <p className="text-sm font-semibold text-alm-green">
                 {isAr ? 'خطوات بسيطة للانطلاقة' : 'How It Works'}
               </p>
-              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal">
+              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-alm-ink">
                 {isAr ? 'ابدأ رحلة ممتعة في العربية اليوم' : 'Start a Fun Journey Today'}
               </h2>
             </EditorialReveal>
@@ -1481,16 +1483,23 @@ export function PublicLandingPage({
               {/* Quiet Background Track + Animated Scroll-Linked Botanical Line (Desktop) */}
               <div
                 aria-hidden="true"
-                className="hidden md:block absolute top-7 inset-x-[16.5%] h-[2px] bg-abc-sage-border overflow-hidden rounded-full"
+                className="hidden md:block absolute top-7 inset-x-[16.5%] h-[3px] bg-alm-green-tint overflow-hidden rounded-full"
               >
                 <motion.div
                   style={{ scaleX: journeyLineScale }}
-                  className="w-full h-full origin-left rtl:origin-right bg-gradient-to-r from-abc-green-deep via-abc-sage to-abc-gold"
+                  className="w-full h-full origin-left rtl:origin-right bg-gradient-to-r from-alm-green via-alm-teal to-alm-gold"
                 />
               </div>
 
               <div className="grid md:grid-cols-3 gap-8 lg:gap-10 relative z-10">
-                {enrollmentSteps.map((step, idx) => (
+                {enrollmentSteps.map((step, idx) => {
+                  const circleTone =
+                    idx === 0
+                      ? 'bg-[#86C770] text-white'
+                      : idx === 1
+                      ? 'bg-[#E6BE29] text-[#3A3A3A]'
+                      : 'bg-[#91B187] text-white';
+                  return (
                   <motion.div
                     key={step.num}
                     initial={{ opacity: 0, y: 22 }}
@@ -1504,18 +1513,19 @@ export function PublicLandingPage({
                       whileInView={{ scale: 1 }}
                       viewport={{ once: true, amount: 'some' }}
                       transition={{ type: 'spring', stiffness: 320, damping: 20, delay: idx * 0.14 }}
-                      className="mx-auto w-14 h-14 rounded-full bg-abc-green-deep text-white font-mono text-lg font-bold flex items-center justify-center tabular-nums ring-8 ring-white shadow-[0_10px_24px_rgba(61,110,53,0.24)] transition-transform duration-300 group-hover:scale-110"
+                      className={`mx-auto w-14 h-14 rounded-full font-mono text-lg font-bold flex items-center justify-center tabular-nums ring-8 ring-alm-ivory shadow-[var(--alm-shadow-sticker)] transition-transform duration-300 group-hover:scale-110 ${circleTone}`}
                     >
                       {step.num}
                     </motion.div>
-                    <h3 className="font-display-editorial text-xl font-bold text-abc-charcoal">
+                    <h3 className="font-display-editorial text-xl font-bold text-alm-ink">
                       {step.title}
                     </h3>
-                    <p className="text-sm sm:text-[15px] text-abc-muted leading-relaxed max-w-xs mx-auto">
+                    <p className="text-sm sm:text-[15px] text-alm-muted leading-relaxed max-w-xs mx-auto">
                       {step.desc}
                     </p>
                   </motion.div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -1525,14 +1535,14 @@ export function PublicLandingPage({
                 whileHover={{ y: -2, scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={isAuthenticated ? onOpenPortal : triggerSignUp}
-                className="abc-btn-shimmer group inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-abc-gold hover:bg-abc-gold-bright text-abc-charcoal font-bold text-base shadow-[0_10px_24px_rgba(230,190,41,0.3)] transition-colors duration-200 cursor-pointer whitespace-nowrap min-h-[48px]"
+                className="abc-btn-shimmer group inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-[#E6BE29] hover:bg-[#FCDC64] text-[#3A3A3A] font-extrabold text-base shadow-[var(--shadow-md)] transition-all duration-200 cursor-pointer whitespace-nowrap min-h-[54px]"
               >
                 <span>
                   {isAuthenticated
                     ? t.openPortal
                     : isAr
-                    ? 'سجّل الآن وجرّب مجاناً'
-                    : 'Enroll Today'}
+                    ? 'سجّل اليوم!'
+                    : 'ENROLL TODAY!'}
                 </span>
                 <ArrowRight
                   className={`w-4 h-4 transition-transform duration-200 ${
@@ -1544,19 +1554,34 @@ export function PublicLandingPage({
           </div>
         </section>
 
-        {/* 7. FAQ Accordion */}
-        <section id="faq" className="bg-abc-sage-mist">
+        {/* Inspirational Quote Banner (exact light #FAFAFA style from previous site post-25208.css) */}
+        <section className="relative bg-[#FAFAFA] border-b border-[#EDEDED] overflow-hidden">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 text-center space-y-5">
+            <Quote className="w-10 h-10 mx-auto text-[#86C770]" strokeWidth={1.75} />
+            <blockquote className="font-display-editorial text-2xl sm:text-4xl font-bold leading-snug text-[#54595F]">
+              {isAr
+                ? '«اللغة هي خريطة الطريق لأي ثقافة؛ فهي تخبرك من أين أتى أهلها وإلى أين هم ذاهبون.»'
+                : '“Language is the road map of a culture. It tells you where its people come from and where they are going.”'}
+            </blockquote>
+            <p className="text-sm sm:text-base font-extrabold text-[#86C770]">
+              — Rita Mae Brown
+            </p>
+          </div>
+        </section>
+
+        {/* 7. FAQ Accordion (clean #FFFFFF) */}
+        <section id="faq" className="bg-white">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24 space-y-10">
             <EditorialReveal className="text-center space-y-3">
-              <p className="text-sm font-semibold text-abc-green-deep">
+              <p className="text-sm font-extrabold text-[var(--green)]">
                 {isAr ? 'لديك استفسار؟' : 'Common Questions'}
               </p>
-              <h2 className="font-display-editorial text-3xl sm:text-4xl font-bold text-abc-charcoal">
+              <h2 className="font-display-editorial text-3xl sm:text-4xl font-extrabold text-[var(--ink)]">
                 {t.faqTitle}
               </h2>
             </EditorialReveal>
 
-            <div className="divide-y divide-abc-sage-border border-y border-abc-sage-border bg-white rounded-2xl px-6 sm:px-8 shadow-[0_8px_24px_rgba(44,80,38,0.04)]">
+            <div className="sticker-card divide-y divide-[var(--line)] px-6 sm:px-8">
               {faqs.map((faq, idx) => {
                 const isOpen = openFaq === idx;
                 return (
@@ -1567,12 +1592,12 @@ export function PublicLandingPage({
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                       className="w-full flex items-center justify-between gap-4 text-start cursor-pointer py-0.5 group"
                     >
-                      <span className="font-semibold text-sm sm:text-base text-abc-charcoal group-hover:text-abc-green-deep transition-colors leading-snug">
+                      <span className="font-extrabold text-sm sm:text-base text-[var(--ink)] group-hover:text-[var(--green)] transition-colors leading-snug">
                         {faq.q}
                       </span>
                       <ChevronDown
-                        className={`w-4 h-4 text-abc-muted shrink-0 transition-transform duration-300 ${
-                          isOpen ? 'rotate-180 text-abc-green-deep' : ''
+                        className={`w-5 h-5 text-[var(--green)] shrink-0 transition-transform duration-300 ${
+                          isOpen ? 'rotate-180' : ''
                         }`}
                       />
                     </button>
@@ -1585,7 +1610,7 @@ export function PublicLandingPage({
                           transition={{ duration: 0.25, ease: DHAD_EASE }}
                           className="overflow-hidden"
                         >
-                          <p className="pt-3 text-sm text-abc-muted leading-relaxed pe-6">
+                          <p className="pt-3 text-sm font-semibold text-[var(--muted)] leading-[1.85] pe-6">
                             {faq.a}
                           </p>
                         </motion.div>
@@ -1600,7 +1625,7 @@ export function PublicLandingPage({
               <button
                 type="button"
                 onClick={() => setVerifyModalOpen(true)}
-                className="text-sm font-semibold text-abc-green-deep hover:text-abc-green-dark underline underline-offset-4 cursor-pointer"
+                className="text-sm font-extrabold text-[var(--green)] hover:text-[var(--green2)] underline underline-offset-4 cursor-pointer"
               >
                 {isAr ? 'التحقق من شهادة صادرة من الأكاديمية' : 'Verify an issued certificate'}
               </button>
@@ -1608,21 +1633,32 @@ export function PublicLandingPage({
           </div>
         </section>
 
-        {/* 8. Calm Botanical Sage Footer */}
-        <footer className="bg-abc-footer text-white">
+        {/* 8. Exact Previous Site Sage Footer (#90C681) with Seamless White Wave */}
+        <footer className="relative bg-[#90C681] text-white">
+          <AlmWaveDivider fill="#FFFFFF" flip />
+          <div className="dots-gold">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
             <div className="grid sm:grid-cols-2 lg:grid-cols-12 gap-10">
-              <div className="lg:col-span-5 space-y-3.5">
-                <div className="flex items-center gap-2.5">
-                  <AcademyLogoMark size={38} />
-                  <span className="font-display-editorial text-xl font-bold text-white">
-                    {t.brandName}
-                  </span>
+              <div className="lg:col-span-5 space-y-4">
+                <div className="flex items-center gap-3.5">
+                  <img
+                    src="/assets/abc/abc-logo-white.png"
+                    alt="Arabic Best Class Academy"
+                    className="h-16 w-auto object-contain select-none"
+                  />
+                  <div>
+                    <div className="font-display-editorial text-xl font-extrabold text-white leading-tight">
+                      Arabic Best Class Academy
+                    </div>
+                    <div className="text-xs font-semibold text-abc-gold-bright mt-0.5">
+                      {isAr ? 'تعلّم، تحدّث، أنجز!' : 'Learn, Speak, Achieve!'}
+                    </div>
+                  </div>
                 </div>
                 <p className="text-xs sm:text-sm text-white/85 leading-relaxed max-w-sm">
                   {isAr
-                    ? 'أكاديمية ألم لتعليم اللغة العربية الفصحى لجميع الأعمار عبر حصص فردية مباشرة ومناهج واضحة.'
-                    : 'alm Academy brings Modern Standard Arabic to life for children and adults through live 1:1 lessons.'}
+                    ? 'دروس عربية لجميع الأعمار — تعلّم العربية لم يكن أبداً بهذه السهولة والمتعة عبر حصص فردية مباشرة مع معلمين ناطقين بالعربية.'
+                    : 'Arabic classes for all ages — making Arabic easy and fun through live 1:1 lessons with native speaker teachers.'}
                 </p>
                 <a
                   href="mailto:abumahdi.harazi@gmail.com"
@@ -1722,6 +1758,7 @@ export function PublicLandingPage({
               </div>
             </div>
           </div>
+          </div>
         </footer>
 
         {/* Policy Modal */}
@@ -1777,7 +1814,7 @@ export function PublicLandingPage({
               whileTap={{ scale: 0.94 }}
               transition={{ duration: 0.2, ease: DHAD_EASE }}
               aria-label={isAr ? 'العودة إلى أعلى الصفحة' : 'Back to top'}
-              className="fixed bottom-6 end-5 lg:end-7 z-40 w-12 h-12 rounded-full bg-white text-abc-green-deep shadow-[0_12px_30px_rgba(44,80,38,0.22)] flex items-center justify-center cursor-pointer"
+              className="fixed bottom-6 end-5 lg:end-7 z-40 w-12 h-12 rounded-full bg-alm-cream text-alm-green border border-alm-green-tint shadow-[var(--alm-shadow-card)] flex items-center justify-center cursor-pointer"
             >
               <svg
                 viewBox="0 0 44 44"

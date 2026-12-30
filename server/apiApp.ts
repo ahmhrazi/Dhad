@@ -22,7 +22,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'abumahdi.harazi@gmail.com';
-const DEFAULT_FROM_ADDRESS = 'alm Academy <onboarding@resend.dev>';
+const DEFAULT_FROM_ADDRESS = 'Arabic Best Class Academy <onboarding@resend.dev>';
 
 function loadFirebaseProjectId(overrideProjectId?: string): string | null {
   const envProjectId = (process.env.FIREBASE_PROJECT_ID || overrideProjectId || '').trim();
@@ -129,8 +129,23 @@ const audioAi = process.env.GEMINI_API_KEY?.trim()
     })
   : null;
 
-const MAX_TTS_CACHE_ENTRIES = 160;
+const MAX_TTS_CACHE_ENTRIES = 300;
 const ttsAudioCache = new Map<string, { audioBase64: string; mimeType: string }>();
+let ttsQuotaCooldownUntil = 0;
+
+function parseRetryDelayMs(message: string): number {
+  const retryMatch = /retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec(message);
+  if (retryMatch) {
+    const hours = Number(retryMatch[1] || 0);
+    const minutes = Number(retryMatch[2] || 0);
+    const seconds = Number(retryMatch[3] || 0);
+    const totalMs = Math.ceil((hours * 3600 + minutes * 60 + seconds) * 1000);
+    if (totalMs > 0) {
+      return Math.min(Math.max(totalMs, 60_000), 24 * 3600_000);
+    }
+  }
+  return /per day/i.test(message) ? 60 * 60_000 : 15 * 60_000;
+}
 
 function getCachedTts(key: string) {
   const hit = ttsAudioCache.get(key);
@@ -276,19 +291,31 @@ export function createApiApp(options?: { projectId?: string }): express.Express 
       return;
     }
 
-    if (!audioAi) {
-      res.status(503).json({
-        error: 'GEMINI_API_KEY not configured on server.',
+    const now = Date.now();
+    if (now < ttsQuotaCooldownUntil) {
+      res.status(200).json({
         fallback: true,
+        quotaExhausted: true,
+        retryAfterMs: ttsQuotaCooldownUntil - now,
+        provider: 'browser-fallback',
+      });
+      return;
+    }
+
+    if (!audioAi) {
+      res.status(200).json({
+        fallback: true,
+        provider: 'browser-fallback',
       });
       return;
     }
 
     const ipKey = req.ip || 'anonymous';
     if (isTtsRateLimited(ipKey)) {
-      res.status(429).json({
-        error: 'Too many audio synthesis requests. Please wait a moment.',
+      res.status(200).json({
         fallback: true,
+        retryAfterMs: 60_000,
+        provider: 'browser-fallback',
       });
       return;
     }
@@ -342,12 +369,28 @@ export function createApiApp(options?: { projectId?: string }): express.Express 
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const isQuota = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
+      if (isQuota) {
+        const retryAfterMs = parseRetryDelayMs(msg);
+        const alreadyCooling = Date.now() < ttsQuotaCooldownUntil;
+        ttsQuotaCooldownUntil = Date.now() + retryAfterMs;
+        if (!alreadyCooling) {
+          console.info(
+            `Gemini TTS quota reached; using browser Arabic speech fallback for ${Math.ceil(retryAfterMs / 60_000)}m.`
+          );
+        }
+        res.status(200).json({
+          fallback: true,
+          quotaExhausted: true,
+          retryAfterMs,
+          provider: 'browser-fallback',
+        });
+        return;
+      }
       console.warn('Gemini TTS error:', msg);
-      res.status(isQuota ? 429 : 502).json({
-        error: isQuota
-          ? 'TTS quota reached. Using browser pronunciation fallback.'
-          : 'Could not synthesize audio right now.',
+      res.status(200).json({
         fallback: true,
+        retryAfterMs: 30_000,
+        provider: 'browser-fallback',
       });
     }
   });

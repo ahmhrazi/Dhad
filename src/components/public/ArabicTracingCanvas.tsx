@@ -26,6 +26,8 @@ export function ArabicTracingCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<StrokePoint[][]>([]);
   const activeStrokeRef = useRef<StrokePoint[] | null>(null);
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
   const [strokeCount, setStrokeCount] = useState(0);
   const [isDrawing, setIsDrawing] = useState(false);
 
@@ -134,9 +136,9 @@ export function ArabicTracingCanvas({
     strokesRef.current = [];
     activeStrokeRef.current = null;
     setStrokeCount(0);
-    onProgress?.(false, 0);
+    onProgressRef.current?.(false, 0);
     renderCanvas();
-  }, [letter, accentHex, renderCanvas, onProgress]);
+  }, [letter, accentHex, renderCanvas]);
 
   // Keep canvas sharp across resize and font load
   useEffect(() => {

@@ -35,7 +35,7 @@ async function startServer(): Promise<void> {
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Dhad Academy server running on http://localhost:${PORT}`);
+    console.log(`Arabic Best Class Academy server running on http://localhost:${PORT}`);
   });
 }
 

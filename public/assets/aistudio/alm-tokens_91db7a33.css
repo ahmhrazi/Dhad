@@ -1,0 +1,16 @@
+:root{
+  /* ALM Letter Playground — approved identity tokens. Do not invent new colors. */
+  --alm-green:#2F5D46; --alm-green-dark:#23473A; --alm-green-tint:#E3EEE7;
+  --alm-gold:#D9A81F;  --alm-gold-tint:#F7ECD2;
+  --alm-coral:#F27A5E; --alm-coral-tint:#FDE7E0;
+  --alm-teal:#2A9D8F;  --alm-teal-tint:#DFF2EF;
+  --alm-ivory:#FAF3DF; --alm-cream:#FFFDF6; --alm-ink:#23403A; --alm-muted:#6B7A70;
+  --alm-success:#3E9B6B; --alm-warning:#E0A13E; --alm-error:#D95D4E; --alm-info:#4A7FA5;
+  --alm-font-display:"Baloo Bhaijaan 2","Baloo 2",system-ui,sans-serif;
+  --alm-font-body:"IBM Plex Sans Arabic","Inter",system-ui,sans-serif;
+  --alm-radius-sm:12px; --alm-radius-md:20px; --alm-radius-lg:28px; --alm-radius-pill:999px;
+  --alm-space-1:4px; --alm-space-2:8px; --alm-space-3:16px; --alm-space-4:24px; --alm-space-5:32px; --alm-space-6:48px; --alm-space-7:72px;
+  --alm-shadow-card:0 10px 30px rgba(35,64,58,.10);
+  --alm-shadow-sticker:0 6px 0 rgba(35,64,58,.12);
+  --alm-touch:44px; --alm-max-width:1200px;
+}

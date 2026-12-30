@@ -67,7 +67,7 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
           displayName: displayName.trim() || account.displayName,
           studentType: 'adult',
           currentLevel,
-          programId: 'prog_msa_adults',
+          programId: 'prog_msa_kids',
           timezone,
           nativeLanguage,
           learningGoal,
@@ -155,7 +155,7 @@ export function OnboardingPage({ account, initialLevel, onFinished }: Onboarding
                 <DhadMascot size="lg" variant="wave" framed floating className="mx-auto sm:mx-0" />
                 <div className="space-y-1 text-center sm:text-start">
                   <h1 className="text-2xl font-semibold text-academy-navy tracking-tight">
-                    {lang === 'ar' ? 'مَن سيتعلم معنا في ألم؟' : 'Who is learning with alm?'}
+                    {lang === 'ar' ? 'مَن سيتعلم معنا في Arabic Best Class؟' : 'Who is learning with Arabic Best Class?'}
                   </h1>
                   <p className="text-sm text-academy-muted leading-relaxed">
                     {lang === 'ar'

@@ -76,11 +76,11 @@ export function AuthModal({
       title={
         isSignup
           ? lang === 'ar'
-            ? 'إنشاء حساب جديد في ألم'
-            : 'Create Your Free alm Account'
+            ? 'إنشاء حساب جديد في Arabic Best Class'
+            : 'Create Your Free Arabic Best Class Account'
           : lang === 'ar'
-          ? 'تسجيل الدخول إلى ألم'
-          : 'Sign In to alm'
+          ? 'تسجيل الدخول إلى Arabic Best Class'
+          : 'Sign In to Arabic Best Class'
       }
       subtitle={
         isSignup
@@ -272,7 +272,7 @@ export function AuthModal({
               <span>
                 {lang === 'ar'
                   ? 'مستخدم جديد؟ أنشئ حسابك المجاني'
-                  : 'New to alm? Create a free account'}
+                  : 'New to Arabic Best Class? Create a free account'}
               </span>
             </button>
           )}

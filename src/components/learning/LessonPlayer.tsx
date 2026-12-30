@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,16 @@ import type { Lesson, LessonActivity } from '@/src/types/academy';
 import { ArabicAudioButton, Button, ProgressBar } from '@/src/components/ui/AcademyUI';
 import { Alert, Card, Tabs, Textarea } from '@/src/components/ui/FormPrimitives';
 import { ArabicTracingCanvas } from '@/src/components/public/ArabicTracingCanvas';
+import { AlmLetterFace } from '@/src/components/ui/AlmMascots';
+import { getTextbookLesson } from '@/src/data/textbookLessons';
+import { TextbookStudySections } from '@/src/components/learning/TextbookLessonSections';
+
+const VOCAB_CARD_THEMES = [
+  { bg: 'bg-[#2F5D46]', text: 'text-white', sub: 'text-white/80', divider: 'border-white/20' },
+  { bg: 'bg-[#D9A81F]', text: 'text-[#1F2D27]', sub: 'text-[#1F2D27]/75', divider: 'border-[#1F2D27]/15' },
+  { bg: 'bg-[#F27A5E]', text: 'text-white', sub: 'text-white/85', divider: 'border-white/25' },
+  { bg: 'bg-[#2A9D8F]', text: 'text-white', sub: 'text-white/85', divider: 'border-white/20' },
+] as const;
 
 interface LessonPlayerProps {
   lesson: Lesson;
@@ -42,7 +52,8 @@ export function LessonPlayer({
 }: LessonPlayerProps) {
   const { lang } = useI18n();
   const activities = useMemo(() => getActivitiesForLesson(lesson), [lesson]);
-  const vocab = SEED_VOCABULARY[lesson.id] || [];
+  const vocab = useMemo(() => SEED_VOCABULARY[lesson.id] || [], [lesson.id]);
+  const textbookData = useMemo(() => getTextbookLesson(lesson.id), [lesson.id]);
 
   const [tab, setTab] = useState<'study' | 'practice'>('study');
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
@@ -60,8 +71,22 @@ export function LessonPlayer({
     isChildMode || lesson.levelCode === 'Pre-A1' || lesson.levelCode === 'A1'
   );
 
-  // Build traceable targets (unique letters from lesson passage + short vocab words)
+  // Build traceable targets (textbook letters & copy words when available, otherwise extracted from passage)
   const traceTargets = useMemo(() => {
+    if (textbookData) {
+      return [
+        ...textbookData.traceLetters.map((ltr) => ({
+          id: `tb_ltr_${ltr}`,
+          label: ltr,
+          text: ltr,
+        })),
+        ...textbookData.copyWords.map((word) => ({
+          id: `tb_wrd_${word}`,
+          label: word,
+          text: word,
+        })),
+      ];
+    }
     const lettersSeen = new Set<string>();
     const raw = (lesson.arabicPassage || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '');
     for (const ch of raw) {
@@ -89,7 +114,10 @@ export function LessonPlayer({
       ];
     }
     return items;
-  }, [lesson.arabicPassage, vocab]);
+  }, [lesson.arabicPassage, vocab, textbookData]);
+
+  const traceTargetsRef = useRef(traceTargets);
+  traceTargetsRef.current = traceTargets;
 
   const [selectedTraceTarget, setSelectedTraceTarget] = useState<string>(
     traceTargets[0]?.text || 'ض'
@@ -104,14 +132,14 @@ export function LessonPlayer({
     setMatchSelections({});
     setSubmitted(false);
     setFinalScore(null);
-    setSelectedTraceTarget(traceTargets[0]?.text || 'ض');
+    setSelectedTraceTarget(traceTargetsRef.current[0]?.text || 'ض');
     setTracingOpen(isChildMode || lesson.levelCode === 'Pre-A1' || lesson.levelCode === 'A1');
     try {
       setNotesText(localStorage.getItem(`gaa_note_${lesson.id}`) || '');
     } catch {
       setNotesText('');
     }
-  }, [lesson.id, lesson.levelCode, isChildMode, traceTargets]);
+  }, [lesson.id, lesson.levelCode, isChildMode]);
 
   const handleNotesChange = (value: string) => {
     setNotesText(value);
@@ -258,21 +286,37 @@ export function LessonPlayer({
         {/* Study View */}
         {tab === 'study' ? (
           <div className="p-6 sm:p-8 space-y-8">
-            <div className="bg-academy-canvas border border-academy-border rounded-[16px] p-6 sm:p-8 space-y-5">
-              <p
-                className={`font-arabic-content ${
-                  isChildMode ? 'text-3xl sm:text-[34px]' : 'text-2xl sm:text-[28px]'
-                } leading-[2.2] text-academy-navy`}
-              >
-                {lesson.arabicPassage}
-              </p>
-              {lesson.transliteration && (
-                <p className="text-sm text-academy-subtle italic leading-relaxed border-t border-academy-border pt-4">
-                  {lesson.transliteration}
-                </p>
-              )}
+            {/* Section 05: Teal Play "Lesson of the Day" Stage Card */}
+            <div className="play-flashcard bg-[#2A9D8F] text-white p-6 sm:p-8 space-y-5 overflow-hidden">
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-start gap-5">
+                <AlmLetterFace
+                  letter={
+                    (lesson.arabicPassage || '').replace(/[^\u0621-\u064A]/g, '')[0] || 'ب'
+                  }
+                  tone="teal"
+                  size="lg"
+                />
+                <div className="space-y-2.5 flex-1 min-w-0">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#FCF1CC]">
+                    {lang === 'ar' ? 'درس اليوم' : 'Lesson of the Day'}
+                  </div>
+                  <p
+                    className={`font-arabic-content ${
+                      isChildMode ? 'text-3xl sm:text-[36px]' : 'text-2xl sm:text-[30px]'
+                    } leading-[2.05] text-white font-semibold`}
+                  >
+                    {lesson.arabicPassage}
+                  </p>
+                  {lesson.transliteration && (
+                    <p className="text-sm text-white/85 italic leading-relaxed border-t border-white/25 pt-3">
+                      {lesson.transliteration}
+                    </p>
+                  )}
+                </div>
+              </div>
+
               {lesson.arabicPassage && (
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="relative z-10 bg-[#2F5D46] rounded-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border-2 border-white/30 shadow-[0_4px_0_rgba(31,45,39,0.16)]">
                   <ArabicAudioButton
                     text={lesson.arabicPassage}
                     rate={audioRate}
@@ -282,15 +326,15 @@ export function LessonPlayer({
                   <div
                     role="group"
                     aria-label={lang === 'ar' ? 'سرعة القراءة' : 'Reading speed'}
-                    className="inline-flex items-center rounded-full bg-academy-surface border border-academy-border p-0.5 text-xs"
+                    className="inline-flex items-center rounded-full bg-black/20 p-1 text-xs"
                   >
                     <button
                       type="button"
                       onClick={() => setAudioRate(0.55)}
-                      className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer font-bold ${
                         audioRate < 0.7
-                          ? 'bg-academy-navy text-white font-semibold'
-                          : 'text-academy-subtle hover:text-academy-navy'
+                          ? 'bg-[#D9A81F] text-[#1F2D27] shadow-sm'
+                          : 'text-white/85 hover:text-white'
                       }`}
                     >
                       {lang === 'ar' ? 'بطيء' : 'Slow'}
@@ -298,10 +342,10 @@ export function LessonPlayer({
                     <button
                       type="button"
                       onClick={() => setAudioRate(0.85)}
-                      className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer font-bold ${
                         audioRate >= 0.7
-                          ? 'bg-academy-navy text-white font-semibold'
-                          : 'text-academy-subtle hover:text-academy-navy'
+                          ? 'bg-[#D9A81F] text-[#1F2D27] shadow-sm'
+                          : 'text-white/85 hover:text-white'
                       }`}
                     >
                       {lang === 'ar' ? 'عادي' : 'Normal'}
@@ -320,16 +364,24 @@ export function LessonPlayer({
               </p>
             </div>
 
+            {textbookData && (
+              <TextbookStudySections
+                data={textbookData}
+                lang={lang}
+                audioRate={audioRate}
+              />
+            )}
+
             {/* Interactive Letter & Word Tracing Practice Inside Lesson */}
-            <div className="border border-academy-border rounded-[18px] bg-[#F6F1E6]/65 overflow-hidden">
+            <div className="border-2 border-[#EDE2C8] rounded-[24px] bg-[#FAF3DF] overflow-hidden">
               <button
                 type="button"
                 aria-expanded={tracingOpen}
                 onClick={() => setTracingOpen((v) => !v)}
-                className="w-full px-5 py-4 flex items-center justify-between gap-3 text-start hover:bg-[#F6F1E6] transition-colors cursor-pointer"
+                className="w-full px-5 py-4 flex items-center justify-between gap-3 text-start hover:bg-[#F5EBD0] transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2.5 text-sm font-semibold text-academy-navy">
-                  <PenLine className="w-4 h-4 text-academy-emerald shrink-0" />
+                <div className="flex items-center gap-2.5 text-sm font-extrabold text-[#2F5D46]">
+                  <PenLine className="w-4 h-4 text-[#2A9D8F] shrink-0" />
                   <span>
                     {lang === 'ar'
                       ? 'تدرّب على رسم حروف وكلمات الدرس باليد'
@@ -337,14 +389,14 @@ export function LessonPlayer({
                   </span>
                 </div>
                 {tracingOpen ? (
-                  <ChevronUp className="w-4 h-4 text-academy-subtle shrink-0" />
+                  <ChevronUp className="w-4 h-4 text-[#5A6B63] shrink-0" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-academy-subtle shrink-0" />
+                  <ChevronDown className="w-4 h-4 text-[#5A6B63] shrink-0" />
                 )}
               </button>
 
               {tracingOpen && (
-                <div className="px-5 pb-5 pt-2 border-t border-academy-border space-y-4">
+                <div className="px-5 pb-5 pt-2 border-t-2 border-[#EDE2C8] space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap gap-2">
                       {traceTargets.map((item) => {
@@ -354,10 +406,10 @@ export function LessonPlayer({
                             key={item.id}
                             type="button"
                             onClick={() => setSelectedTraceTarget(item.text)}
-                            className={`px-3.5 py-1.5 rounded-full font-arabic-display text-lg transition-colors cursor-pointer ${
+                            className={`px-4 py-1.5 rounded-full font-arabic-display text-lg font-bold transition-all cursor-pointer ${
                               isPicked
-                                ? 'bg-academy-navy text-white shadow-sm'
-                                : 'bg-academy-surface border border-academy-border text-academy-navy hover:border-academy-emerald'
+                                ? 'bg-[#2A9D8F] text-white shadow-[0_3px_0_rgba(32,123,112,0.35)]'
+                                : 'bg-[#FFFDF6] border-2 border-[#EDE2C8] text-[#1F2D27] hover:border-[#2A9D8F]'
                             }`}
                           >
                             {item.label}
@@ -373,39 +425,43 @@ export function LessonPlayer({
                     />
                   </div>
 
-                  <ArabicTracingCanvas letter={selectedTraceTarget} accentHex="#138572" />
+                  <ArabicTracingCanvas letter={selectedTraceTarget} accentHex="#2A9D8F" />
                 </div>
               )}
             </div>
 
             {vocab.length > 0 && (
               <div className="space-y-4">
-                <h2 className="text-sm font-semibold text-academy-navy">
+                <h2 className="font-display-editorial text-lg font-extrabold text-[#1F2D27]">
                   {lang === 'ar' ? 'المفردات الأساسية' : 'Key Vocabulary'}
                 </h2>
-                <div className="grid sm:grid-cols-2 gap-3.5">
-                  {vocab.map((card) => (
-                    <div
-                      key={card.id}
-                      className="p-5 rounded-[14px] border border-academy-border bg-academy-canvas space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-arabic-content text-2xl font-semibold text-academy-navy">
-                          {card.arabic}
-                        </span>
-                        <ArabicAudioButton text={card.arabic} rate={audioRate} label="" />
+                {/* Section 06: Alternating Colored Dashed Flashcards */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {vocab.map((card, idx) => {
+                    const theme = VOCAB_CARD_THEMES[idx % VOCAB_CARD_THEMES.length];
+                    return (
+                      <div
+                        key={card.id}
+                        className={`play-flashcard ${theme.bg} ${theme.text} p-6 space-y-2.5 transition-transform duration-150 hover:-translate-y-1`}
+                      >
+                        <div className="relative z-10 flex items-center justify-between gap-2">
+                          <span className="font-arabic-display text-3xl font-extrabold leading-snug">
+                            {card.arabic}
+                          </span>
+                          <ArabicAudioButton text={card.arabic} rate={audioRate} label="" />
+                        </div>
+                        <div className={`relative z-10 text-xs font-semibold italic ${theme.sub}`}>
+                          {card.transliteration}
+                        </div>
+                        <div className="relative z-10 text-sm font-extrabold">
+                          {card.meaningEn}
+                        </div>
+                        <div className={`relative z-10 font-arabic-content text-sm pt-2.5 border-t ${theme.divider} ${theme.sub}`}>
+                          {card.exampleAr}
+                        </div>
                       </div>
-                      <div className="text-xs text-academy-subtle italic">
-                        {card.transliteration}
-                      </div>
-                      <div className="text-sm font-semibold text-academy-ink">
-                        {card.meaningEn}
-                      </div>
-                      <div className="font-arabic-content text-sm text-academy-muted pt-2 border-t border-academy-border">
-                        {card.exampleAr}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

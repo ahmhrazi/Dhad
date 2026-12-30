@@ -8,8 +8,23 @@ const ttsSchema = z.object({
   voice: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).default('Kore'),
 });
 
-const MAX_TTS_CACHE_ENTRIES = 120;
+const MAX_TTS_CACHE_ENTRIES = 300;
 const ttsAudioCache = new Map<string, { audioBase64: string; mimeType: string }>();
+let ttsQuotaCooldownUntil = 0;
+
+function parseRetryDelayMs(message: string): number {
+  const retryMatch = /retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec(message);
+  if (retryMatch) {
+    const hours = Number(retryMatch[1] || 0);
+    const minutes = Number(retryMatch[2] || 0);
+    const seconds = Number(retryMatch[3] || 0);
+    const totalMs = Math.ceil((hours * 3600 + minutes * 60 + seconds) * 1000);
+    if (totalMs > 0) {
+      return Math.min(Math.max(totalMs, 60_000), 24 * 3600_000);
+    }
+  }
+  return /per day/i.test(message) ? 60 * 60_000 : 15 * 60_000;
+}
 
 const rateLimitWindowMs = 60_000;
 const maxTtsPerWindow = 30;
@@ -63,20 +78,32 @@ export default async function handler(
     return;
   }
 
+  const now = Date.now();
+  if (now < ttsQuotaCooldownUntil) {
+    sendJson(res, 200, {
+      fallback: true,
+      quotaExhausted: true,
+      retryAfterMs: ttsQuotaCooldownUntil - now,
+      provider: 'browser-fallback',
+    });
+    return;
+  }
+
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    sendJson(res, 503, {
-      error: 'GEMINI_API_KEY not configured on server.',
+    sendJson(res, 200, {
       fallback: true,
+      provider: 'browser-fallback',
     });
     return;
   }
 
   const ipKey = (getHeader(req, 'x-forwarded-for') || '').split(',')[0]?.trim() || 'anonymous';
   if (isTtsRateLimited(ipKey)) {
-    sendJson(res, 429, {
-      error: 'Too many audio synthesis requests. Please wait a moment.',
+    sendJson(res, 200, {
       fallback: true,
+      retryAfterMs: 60_000,
+      provider: 'browser-fallback',
     });
     return;
   }
@@ -146,12 +173,28 @@ export default async function handler(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const isQuota = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
+    if (isQuota) {
+      const retryAfterMs = parseRetryDelayMs(msg);
+      const alreadyCooling = Date.now() < ttsQuotaCooldownUntil;
+      ttsQuotaCooldownUntil = Date.now() + retryAfterMs;
+      if (!alreadyCooling) {
+        console.info(
+          `Gemini TTS quota reached; using browser Arabic speech fallback for ${Math.ceil(retryAfterMs / 60_000)}m.`
+        );
+      }
+      sendJson(res, 200, {
+        fallback: true,
+        quotaExhausted: true,
+        retryAfterMs,
+        provider: 'browser-fallback',
+      });
+      return;
+    }
     console.warn('Gemini TTS error:', msg);
-    sendJson(res, isQuota ? 429 : 502, {
-      error: isQuota
-        ? 'TTS quota reached. Using browser pronunciation fallback.'
-        : 'Could not synthesize audio right now.',
+    sendJson(res, 200, {
       fallback: true,
+      retryAfterMs: 30_000,
+      provider: 'browser-fallback',
     });
   }
 }

@@ -263,6 +263,117 @@ export async function initializeAcademyCatalog(actorUid: string): Promise<{ coun
   };
 }
 
+/**
+ * Deletes ALL existing programs, courses, and lessons from Firestore,
+ * then writes only the clean sample catalog (1 program, 1 unit, 1 sample lesson).
+ */
+export async function resetCurriculumToSample(
+  actorUid: string
+): Promise<{ deleted: { programs: number; courses: number; lessons: number }; kept: { programs: number; courses: number; lessons: number } }> {
+  const [progSnap, courseSnap, lessonSnap] = await Promise.all([
+    getDocs(collection(db, 'programs')),
+    getDocs(collection(db, 'courses')),
+    getDocs(collection(db, 'lessons')),
+  ]).catch((err) => handleFirestoreError(err, OperationType.LIST, 'curriculum_reset_read'));
+
+  const keepProgIds = new Set(SEED_PROGRAMS.map((p) => p.id));
+  const keepCourseIds = new Set(SEED_COURSES.map((c) => c.id));
+  const keepLessonIds = new Set(SEED_LESSONS.map((l) => l.id));
+
+  const existingProgIds = new Set(progSnap.docs.map((d) => d.id));
+  const existingCourseIds = new Set(courseSnap.docs.map((d) => d.id));
+  const existingLessonIds = new Set(lessonSnap.docs.map((d) => d.id));
+
+  const deleteRefs: Array<ReturnType<typeof doc>> = [];
+  let deletedPrograms = 0;
+  let deletedCourses = 0;
+  let deletedLessons = 0;
+
+  for (const d of lessonSnap.docs) {
+    if (!keepLessonIds.has(d.id)) {
+      deleteRefs.push(doc(db, 'lessons', d.id));
+      deletedLessons += 1;
+    }
+  }
+  for (const d of courseSnap.docs) {
+    if (!keepCourseIds.has(d.id)) {
+      deleteRefs.push(doc(db, 'courses', d.id));
+      deletedCourses += 1;
+    }
+  }
+  for (const d of progSnap.docs) {
+    if (!keepProgIds.has(d.id)) {
+      deleteRefs.push(doc(db, 'programs', d.id));
+      deletedPrograms += 1;
+    }
+  }
+
+  // Phase 1: Delete obsolete documents in separate chunked batches
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < deleteRefs.length; i += CHUNK_SIZE) {
+    const deleteBatch = writeBatch(db);
+    for (const ref of deleteRefs.slice(i, i + CHUNK_SIZE)) {
+      deleteBatch.delete(ref);
+    }
+    await deleteBatch.commit().catch((err) => handleFirestoreError(err, OperationType.DELETE, 'curriculum_reset_delete'));
+  }
+
+  // Phase 2: Update existing kept docs (preserving createdAt) or create missing ones + audit log
+  const upsertBatch = writeBatch(db);
+
+  for (const p of SEED_PROGRAMS) {
+    const ref = doc(db, 'programs', p.id);
+    if (existingProgIds.has(p.id)) {
+      upsertBatch.update(ref, cleanObject({ ...p, updatedAt: serverTimestamp() }));
+    } else {
+      upsertBatch.set(ref, cleanObject({ ...p, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    }
+  }
+  for (const c of SEED_COURSES) {
+    const ref = doc(db, 'courses', c.id);
+    if (existingCourseIds.has(c.id)) {
+      upsertBatch.update(ref, cleanObject({ ...c, updatedAt: serverTimestamp() }));
+    } else {
+      upsertBatch.set(ref, cleanObject({ ...c, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    }
+  }
+  for (const l of SEED_LESSONS) {
+    const ref = doc(db, 'lessons', l.id);
+    if (existingLessonIds.has(l.id)) {
+      upsertBatch.update(ref, cleanObject({ ...l, updatedAt: serverTimestamp() }));
+    } else {
+      upsertBatch.set(ref, cleanObject({ ...l, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    }
+  }
+
+  const verifiedActorUid = auth.currentUser?.uid || actorUid;
+  const logId = genId('log');
+  upsertBatch.set(doc(db, 'audit_logs', logId), {
+    id: logId,
+    actorUid: verifiedActorUid,
+    action: 'curriculum.reset',
+    entityType: 'catalog',
+    entityId: 'sample_only',
+    summary: `Reset curriculum: deleted ${deletedPrograms} programs, ${deletedCourses} courses, ${deletedLessons} lessons; kept sample unit & lesson (Letter Group 2, pp. 6–10).`,
+    createdAt: serverTimestamp(),
+  });
+
+  await upsertBatch.commit().catch((err) => handleFirestoreError(err, OperationType.WRITE, 'curriculum_reset_upsert'));
+
+  return {
+    deleted: {
+      programs: deletedPrograms,
+      courses: deletedCourses,
+      lessons: deletedLessons,
+    },
+    kept: {
+      programs: SEED_PROGRAMS.length,
+      courses: SEED_COURSES.length,
+      lessons: SEED_LESSONS.length,
+    },
+  };
+}
+
 /* -------------------- USER ACCOUNT & ONBOARDING -------------------- */
 
 export async function getUserAccount(uid: string): Promise<UserAccount | null> {
@@ -795,8 +906,8 @@ export async function createBooking(params: {
     recipientUid: params.studentUid,
     titleEn: `Live class confirmed: ${params.lessonTitle}`,
     titleAr: `تم تأكيد الحصة المباشرة: ${params.lessonTitle}`,
-    bodyEn: `Teacher: ${params.teacherName} · Jitsi Room ${meeting.roomCode}`,
-    bodyAr: `المعلم: ${params.teacherName} · قاعة Jitsi ${meeting.roomCode}`,
+    bodyEn: `Teacher: ${params.teacherName} · Room ${meeting.roomCode}`,
+    bodyAr: `المعلم: ${params.teacherName} · قاعة ${meeting.roomCode}`,
     category: 'class',
   });
 

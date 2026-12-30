@@ -34,7 +34,7 @@ export function Card({
   };
   return (
     <div
-      className={`bg-academy-surface border border-academy-border rounded-[16px] ${paddings[padding]} ${className}`}
+      className={`sticker-card ${paddings[padding]} ${className}`}
     >
       {children}
     </div>
@@ -66,7 +66,7 @@ export function StatStrip({ items, className = '' }: { items: StatItem[]; classN
 
   return (
     <div
-      className={`bg-academy-surface border border-academy-border rounded-[16px] overflow-hidden grid ${cols} divide-y sm:divide-y-0 sm:divide-x divide-academy-border rtl:sm:divide-x-reverse ${className}`}
+      className={`sticker-card overflow-hidden grid ${cols} divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)] rtl:sm:divide-x-reverse ${className}`}
     >
       {items.map((item, idx) => (
         <div key={idx} className="p-5 sm:px-6 sm:py-5 space-y-1.5 min-w-0">
@@ -160,7 +160,7 @@ export function Alert({
   return (
     <div
       role="status"
-      className={`flex items-start gap-3 rounded-[12px] border px-4 py-3 text-xs sm:text-sm leading-relaxed ${styles[tone]} ${className}`}
+      className={`flex items-start gap-3 rounded-[20px] border px-4 py-3.5 text-xs sm:text-sm leading-relaxed ${styles[tone]} ${className}`}
     >
       {icons[tone]}
       <div className="space-y-0.5 min-w-0">
@@ -174,7 +174,7 @@ export function Alert({
 /* ---------------- Form Fields ---------------- */
 
 const fieldBase =
-  'w-full rounded-[10px] border border-academy-border bg-academy-canvas px-3.5 py-2.5 text-sm text-academy-ink placeholder:text-academy-subtle/75 transition-colors duration-150 focus:bg-academy-surface focus:border-academy-emerald focus:outline-none focus:ring-2 focus:ring-academy-emerald/15 disabled:opacity-55 disabled:cursor-not-allowed';
+  'w-full rounded-2xl border-[3px] border-[var(--line)] bg-white px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-[var(--ink)] placeholder:text-[var(--muted)]/70 outline-none transition-all duration-150 focus:border-[var(--gold)] focus:ring-4 focus:ring-[var(--gold-soft)] disabled:opacity-55 disabled:cursor-not-allowed';
 
 export function FieldLabel({
   label,
@@ -187,10 +187,10 @@ export function FieldLabel({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-2 mb-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-medium text-academy-muted">
+      <label htmlFor={htmlFor} className="text-xs font-extrabold text-[var(--ink)]">
         {label}
       </label>
-      {hint && <span className="text-[11px] text-academy-subtle">{hint}</span>}
+      {hint && <span className="text-[11px] font-semibold text-[var(--muted)]">{hint}</span>}
     </div>
   );
 }
@@ -208,8 +208,8 @@ export function Input({
 }) {
   const input = (
     <input
-      className={`${fieldBase} min-h-[42px] ${
-        error ? 'border-academy-error focus:border-academy-error focus:ring-academy-error/15' : ''
+      className={`${fieldBase} min-h-[50px] ${
+        error ? 'border-alm-coral focus:border-alm-coral focus:ring-[var(--coral-soft)]' : ''
       } ${className}`}
       {...props}
     />
@@ -238,8 +238,8 @@ export function Select({
 }) {
   const el = (
     <select
-      className={`${fieldBase} min-h-[42px] cursor-pointer ${
-        error ? 'border-academy-error' : ''
+      className={`${fieldBase} min-h-[50px] cursor-pointer ${
+        error ? 'border-alm-coral focus:border-alm-coral focus:ring-[var(--coral-soft)]' : ''
       } ${className}`}
       {...props}
     >
@@ -269,8 +269,8 @@ export function Textarea({
 }) {
   const el = (
     <textarea
-      className={`${fieldBase} leading-relaxed ${
-        error ? 'border-academy-error' : ''
+      className={`${fieldBase} min-h-[96px] leading-relaxed ${
+        error ? 'border-alm-coral focus:border-alm-coral focus:ring-alm-coral-tint' : ''
       } ${className}`}
       {...props}
     />
@@ -280,7 +280,7 @@ export function Textarea({
     <div>
       {label && <FieldLabel label={label} htmlFor={props.id} hint={hint} />}
       {el}
-      {error && <p className="mt-1 text-xs text-academy-error">{error}</p>}
+      {error && <p className="mt-1 text-xs text-alm-coral">{error}</p>}
     </div>
   );
 }
@@ -305,8 +305,8 @@ export function Switch({
       }`}
     >
       <div className="space-y-0.5 min-w-0">
-        <div className="text-sm font-medium text-academy-navy">{label}</div>
-        {description && <div className="text-xs text-academy-subtle leading-relaxed">{description}</div>}
+        <div className="text-sm font-medium text-alm-ink">{label}</div>
+        {description && <div className="text-xs text-alm-ink-soft leading-relaxed">{description}</div>}
       </div>
       <button
         type="button"
@@ -315,12 +315,12 @@ export function Switch({
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 cursor-pointer ${
-          checked ? 'bg-academy-emerald' : 'bg-academy-border-strong'
+          checked ? 'bg-alm-green' : 'bg-academy-border-strong'
         }`}
       >
         <span
           aria-hidden="true"
-          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
+          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-alm-cream shadow transition duration-200 ease-in-out ${
             checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
           }`}
         />
@@ -351,7 +351,7 @@ export function Tabs<T extends string>({
   return (
     <div
       role="tablist"
-      className={`inline-flex items-center gap-1 p-1 bg-academy-surface-muted rounded-[12px] overflow-x-auto max-w-full no-scrollbar ${className}`}
+      className={`inline-flex items-center gap-1 p-1 bg-alm-green-tint/70 border border-alm-green-tint rounded-full overflow-x-auto max-w-full no-scrollbar ${className}`}
     >
       {options.map((opt) => {
         const active = value === opt.id;
@@ -362,17 +362,17 @@ export function Tabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.id)}
-            className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-[9px] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2 ${
+            className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-full transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2 min-h-[38px] ${
               active
-                ? 'bg-academy-surface text-academy-navy shadow-[var(--shadow-soft)]'
-                : 'text-academy-muted hover:text-academy-navy'
+                ? 'bg-alm-green text-alm-ivory shadow-[var(--alm-shadow-card)]'
+                : 'text-alm-ink-soft hover:text-alm-green'
             }`}
           >
             <span>{opt.label}</span>
             {opt.count !== undefined && (
               <span
                 className={`font-mono tabular-nums text-[11px] ${
-                  active ? 'text-academy-emerald' : 'text-academy-subtle'
+                  active ? 'text-alm-gold' : 'text-alm-ink-soft'
                 }`}
               >
                 {opt.count}

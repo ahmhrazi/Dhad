@@ -4,6 +4,7 @@ import { getTeacherAvatarFallback } from '@/src/data/seedCatalog';
 import type { Course, Lesson, LessonProgress, Program, PublicTeacher } from '@/src/types/academy';
 import { Button, ProgressBar } from '@/src/components/ui/AcademyUI';
 import { Avatar } from '@/src/components/ui/FormPrimitives';
+import { AlmLetterFace } from '@/src/components/ui/AlmMascots';
 
 /* ---------------- Program Card (Full Academic Program) ---------------- */
 
@@ -39,7 +40,7 @@ export function ProgramCard({
     : 'All Ages · MSA';
 
   return (
-    <article className="group gaa-card-lift bg-academy-surface border border-academy-border hover:border-academy-emerald/40 rounded-[20px] overflow-hidden flex flex-col">
+    <article className="group sticker-card overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5">
       <button
         type="button"
         onClick={onViewDetails}
@@ -137,17 +138,28 @@ export function ProgramCard({
 
 /* ---------------- Course Card (Level / Course Unit) ---------------- */
 
+const PLAY_CARD_TONES = [
+  { key: 'sage', bg: 'bg-[#2F5D46]', text: 'text-white', sub: 'text-white/80', bar: 'bg-[#D9A81F]', badge: 'ا' },
+  { key: 'gold', bg: 'bg-[#D9A81F]', text: 'text-[#1F2D27]', sub: 'text-[#1F2D27]/75', bar: 'bg-[#2F5D46]', badge: 'ب' },
+  { key: 'coral', bg: 'bg-[#F27A5E]', text: 'text-white', sub: 'text-white/85', bar: 'bg-white', badge: 'ت' },
+  { key: 'teal', bg: 'bg-[#2A9D8F]', text: 'text-white', sub: 'text-white/85', bar: 'bg-[#FCF1CC]', badge: 'ج' },
+] as const;
+
 export function CourseCard({
   course,
   lessons,
   progressList,
   hasFullAccess = true,
+  playground = false,
+  colorIndex = 0,
   onSelectLesson,
 }: {
   course: Course;
   lessons: Lesson[];
   progressList: LessonProgress[];
   hasFullAccess?: boolean;
+  playground?: boolean;
+  colorIndex?: number;
   onSelectLesson: (lesson: Lesson) => void;
 }) {
   const { lang } = useI18n();
@@ -155,9 +167,139 @@ export function CourseCard({
     progressList.some((p) => p.lessonId === l.id && p.status === 'completed')
   ).length;
   const pct = lessons.length > 0 ? Math.round((doneCount / lessons.length) * 100) : 0;
+  const tone = PLAY_CARD_TONES[colorIndex % PLAY_CARD_TONES.length];
+
+  const firstArabicLetter = (() => {
+    const raw = (course.titleAr || '').replace(/[^\u0621-\u064A]/g, '');
+    return raw[0] || tone.badge;
+  })();
+
+  if (playground) {
+    return (
+      <div className="sticker-card overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1">
+        {/* Section 06: Colored dashed header band with smiling letter medallion */}
+        <div className={`play-flashcard rounded-b-none rounded-t-[24px] shadow-none ${tone.bg} ${tone.text} p-5 sm:p-6`}>
+          <div className="relative z-10 flex items-start justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className={`flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums font-bold ${tone.sub}`}>
+                <span>CEFR {course.levelCode}</span>
+                <span>·</span>
+                <span>v{course.curriculumVersion}</span>
+                {course.estimatedHours !== undefined && (
+                  <>
+                    <span>·</span>
+                    <span>
+                      {course.estimatedHours} {lang === 'ar' ? 'ساعة' : 'hrs'}
+                    </span>
+                  </>
+                )}
+              </div>
+              <h3 className="font-display-editorial font-extrabold text-lg sm:text-xl leading-snug">
+                {lang === 'ar' ? course.titleAr : course.titleEn}
+              </h3>
+              {(course.summaryEn || course.summaryAr) && (
+                <p className={`text-xs leading-relaxed line-clamp-2 ${tone.sub}`}>
+                  {lang === 'ar' ? course.summaryAr || course.summaryEn : course.summaryEn}
+                </p>
+              )}
+            </div>
+            <AlmLetterFace letter={firstArabicLetter} tone={tone.key} size="md" />
+          </div>
+
+          <div className="relative z-10 mt-4 space-y-1.5">
+            <div className={`flex items-center justify-between text-[11px] font-bold tabular-nums ${tone.sub}`}>
+              <span>
+                {lang === 'ar'
+                  ? `${doneCount} / ${lessons.length} دروس مكتملة`
+                  : `${doneCount} / ${lessons.length} lessons completed`}
+              </span>
+              <span>{pct}%</span>
+            </div>
+            <div dir="ltr" className="h-2.5 w-full rounded-full bg-black/15 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${tone.bar}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 divide-y divide-[#EDE2C8] flex-1">
+          {lessons.map((lesson) => {
+            const lp = progressList.find((p) => p.lessonId === lesson.id);
+            const isDone = lp?.status === 'completed';
+            const isLocked = !hasFullAccess && !lesson.isFreePreview;
+            return (
+              <button
+                key={lesson.id}
+                type="button"
+                onClick={() => onSelectLesson(lesson)}
+                className={`group/row w-full py-3 flex items-center justify-between gap-3 text-start hover:bg-[var(--play-ivory)]/80 px-2.5 -mx-2.5 rounded-[14px] transition-colors cursor-pointer ${
+                  isLocked ? 'opacity-80' : ''
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {isLocked ? (
+                    <span className="w-7 h-7 rounded-full bg-[#FCF1CC] text-[#B5870E] flex items-center justify-center shrink-0">
+                      <Lock className="w-3.5 h-3.5" />
+                    </span>
+                  ) : (
+                    <span
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                        isDone
+                          ? 'bg-[#E5EFE8] text-[#2F5D46]'
+                          : 'bg-[var(--play-ivory)] text-[#A5A18F]'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-sm text-[var(--play-ink)] font-bold truncate flex items-center gap-2">
+                      <span className="truncate">
+                        {lang === 'ar' ? lesson.titleAr : lesson.titleEn}
+                      </span>
+                      {!hasFullAccess && lesson.isFreePreview && (
+                        <span className="text-[10px] font-extrabold text-[#207B70] bg-[#E2F4F1] px-2 py-0.5 rounded-full shrink-0">
+                          {lang === 'ar' ? 'مجاني' : 'Free'}
+                        </span>
+                      )}
+                    </div>
+                    {(lesson.moduleTitleEn || lesson.moduleTitleAr) && (
+                      <div className="text-[11px] font-semibold text-[var(--play-muted)] truncate">
+                        {lang === 'ar' ? lesson.moduleTitleAr : lesson.moduleTitleEn}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums font-bold text-[var(--play-muted)] shrink-0">
+                  <span>
+                    {isLocked
+                      ? lang === 'ar'
+                        ? 'مقفول'
+                        : 'Locked'
+                      : lp
+                      ? `${lp.bestScore}%`
+                      : `${lesson.estimatedMinutes ?? 15}m`}
+                  </span>
+                  <ChevronRight
+                    className={`w-4 h-4 text-[var(--play-sage)]/50 group-hover/row:text-[var(--play-coral)] transition-transform duration-150 ${
+                      lang === 'ar'
+                        ? 'rotate-180 group-hover/row:-translate-x-0.5'
+                        : 'group-hover/row:translate-x-0.5'
+                    }`}
+                  />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="gaa-card-lift bg-academy-surface border border-academy-border hover:border-academy-emerald/35 rounded-[16px] p-5 sm:p-6 space-y-5 flex flex-col">
+    <div className="sticker-card p-5 sm:p-6 space-y-5 flex flex-col transition-all duration-200 hover:-translate-y-1">
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
           <span className="text-academy-emerald font-medium">
@@ -272,10 +414,10 @@ export function TeacherCard({
     .join(' · ');
 
   return (
-    <article className="group gaa-card-lift bg-academy-surface border border-academy-border hover:border-academy-emerald/40 rounded-[20px] p-6 flex flex-col gap-5">
+    <article className="group sticker-card p-6 flex flex-col gap-5 transition-all duration-200 hover:-translate-y-1.5">
       <div className="flex items-center gap-4">
         {resolvedAvatar ? (
-          <div className="w-16 h-16 rounded-[16px] overflow-hidden border border-academy-border bg-academy-surface-muted shrink-0 ring-2 ring-transparent group-hover:ring-academy-emerald/25 transition-all duration-200">
+          <div className="w-16 h-[74px] arch-sm overflow-hidden border-[3px] border-white bg-[var(--gold-soft)] shrink-0 shadow-[var(--shadow-sm)] transition-all duration-200 group-hover:scale-105">
             <img
               src={resolvedAvatar}
               alt={teacher.displayName}

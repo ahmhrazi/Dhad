@@ -22,12 +22,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'alm — Arabic Made Effortless | ألم',
-          short_name: 'ألم | alm',
+          name: 'Arabic Best Class Academy — Learn, Speak, Achieve!',
+          short_name: 'Arabic Best Class',
           description:
-            'Global Modern Standard Arabic academy platform for children and adults with structured CEFR lessons, interactive speech & handwriting tracing, and live classes.',
-          theme_color: '#3E6744',
-          background_color: '#FBF3DF',
+            'Arabic classes for all ages with live 1:1 native speaker lessons, calligraphy, culture, Quranic recitation, and interactive progress tracking.',
+          theme_color: '#91B187',
+          background_color: '#FAFAFA',
           display: 'standalone',
           start_url: '/',
           scope: '/',

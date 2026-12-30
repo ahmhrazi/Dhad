@@ -1,0 +1,5 @@
+{"brand":"alm — Arabic Made Effortless","direction":"Letter Playground","audience":"80% children 4-10, parents, 20% adults/Quran",
+"colors":{"green":"#2F5D46","greenDark":"#23473A","greenTint":"#E3EEE7","gold":"#D9A81F","goldTint":"#F7ECD2","coral":"#F27A5E","coralTint":"#FDE7E0","teal":"#2A9D8F","tealTint":"#DFF2EF","ivory":"#FAF3DF","cream":"#FFFDF6","ink":"#23403A","muted":"#6B7A70"},
+"fonts":{"displayArabic":"Baloo Bhaijaan 2","displayLatin":"Baloo 2","bodyArabic":"IBM Plex Sans Arabic","bodyLatin":"Inter"},
+"mascots":{"alif":{"char":"ا","name":"Alif the Friend","color":"#2F5D46"},"lam":{"char":"ل","name":"Lam the Helper","color":"#D9A81F"},"meem":{"char":"م","name":"Meem the Explorer","color":"#F27A5E"}},
+"radius":{"sm":12,"md":20,"lg":28,"pill":999},"spacing":[4,8,16,24,32,48,72],"touchTarget":44,"maxWidth":1200}

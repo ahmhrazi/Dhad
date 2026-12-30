@@ -5,6 +5,7 @@ import type { PortalView } from '@/src/types/academy';
 import { AcademyLogoMark, LanguageToggle } from '@/src/components/ui/AcademyUI';
 import { Avatar, Breadcrumb, Drawer, Select } from '@/src/components/ui/FormPrimitives';
 import { PWAInstallButton } from '@/src/components/ui/PWAComponents';
+import { AlmMascotTrio } from '@/src/components/ui/AlmMascots';
 
 export interface PortalNavItem {
   id: string;
@@ -71,20 +72,20 @@ export function PortalShell({
               onTabChange(item.id);
               onItemClick?.();
             }}
-            className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 min-h-[40px] rounded-[10px] text-sm transition-all duration-150 cursor-pointer ${
+            className={`w-full flex items-center justify-between gap-2.5 px-4 py-2.5 min-h-[46px] rounded-full text-sm font-extrabold transition-all duration-150 cursor-pointer ${
               active
-                ? 'bg-academy-navy text-white font-medium shadow-[var(--shadow-soft)]'
-                : 'text-academy-muted hover:bg-academy-surface-muted hover:text-academy-navy'
+                ? 'bg-[var(--green)] text-white shadow-[var(--shadow-sm)]'
+                : 'text-[var(--muted)] hover:bg-white/80 hover:text-[var(--green)]'
             }`}
           >
             <span className="flex items-center gap-2.5 truncate">
-              <span className={active ? 'text-white' : 'text-academy-subtle'}>{item.icon}</span>
+              <span className={active ? 'text-[var(--gold)]' : 'text-[var(--green)]/80'}>{item.icon}</span>
               <span className="truncate">{item.label}</span>
             </span>
             {item.badge !== undefined && item.badge > 0 && (
               <span
-                className={`text-[11px] font-mono tabular-nums font-medium shrink-0 ${
-                  active ? 'text-academy-gold' : 'text-academy-emerald'
+                className={`text-[11px] font-mono tabular-nums font-bold shrink-0 ${
+                  active ? 'text-[var(--gold)]' : 'text-[var(--green)]'
                 }`}
               >
                 {item.badge}
@@ -96,24 +97,42 @@ export function PortalShell({
     </div>
   );
 
+  const isStudent = activePortal === 'student';
+
   return (
-    <div className="min-h-screen bg-academy-canvas flex flex-col lg:flex-row">
+    <div
+      className={`alm-playground-scope min-h-screen flex flex-col lg:flex-row bg-[var(--play-ivory)] ${
+        isStudent ? 'play-confetti-soft' : ''
+      }`}
+    >
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 bg-academy-surface border-e border-academy-border sticky top-0 h-screen">
+      <aside
+        className={`hidden lg:flex lg:flex-col w-64 shrink-0 border-e-2 border-[#EDE2C8] sticky top-0 h-screen ${
+          isStudent ? 'bg-[var(--play-cream)] play-confetti-soft' : 'bg-[var(--play-cream)]'
+        }`}
+      >
         <button
           type="button"
           onClick={onGoHome}
-          className="px-5 h-16 border-b border-academy-border flex items-center gap-2.5 text-start hover:bg-academy-canvas/60 transition-colors cursor-pointer shrink-0"
+          className="px-5 h-[72px] border-b-2 border-[#EDE2C8] flex items-center gap-3 text-start hover:bg-[var(--play-sage-soft)]/50 transition-colors cursor-pointer shrink-0"
         >
-          <AcademyLogoMark size={26} />
+          <AcademyLogoMark size={38} />
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-academy-navy truncate">{portalTitle}</div>
-            <div className="text-[11px] text-academy-subtle truncate">{portalSubtitle}</div>
+            <div className="font-display-editorial text-sm font-extrabold text-[var(--play-sage)] truncate">{portalTitle}</div>
+            <div className="text-[11px] font-semibold text-[var(--play-muted)] truncate">{portalSubtitle}</div>
           </div>
         </button>
 
-        <nav aria-label="Portal navigation" className="flex-1 p-3 overflow-y-auto">
+        <nav aria-label="Portal navigation" className="flex-1 p-3 overflow-y-auto space-y-4">
           {renderNavList()}
+          {isStudent && (
+            <div className="mx-1 p-3 rounded-[22px] bg-[var(--play-sage-soft)] border-2 border-white shadow-[0_4px_12px_rgba(47,93,70,0.08)] flex flex-col items-center gap-1.5 text-center">
+              <AlmMascotTrio size={32} palette="playground" bounce={false} />
+              <div className="text-[11px] font-extrabold text-[var(--play-sage)] leading-tight">
+                {lang === 'ar' ? 'هيا نتعلم العربية!' : "Let's Learn Arabic!"}
+              </div>
+            </div>
+          )}
         </nav>
 
         {/* Admin Role-Portal Preview Switcher */}
@@ -170,7 +189,7 @@ export function PortalShell({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Desktop Contextual Header */}
-        <header className="hidden lg:flex sticky top-0 z-20 h-16 bg-academy-surface/95 backdrop-blur-md border-b border-academy-border px-8 items-center justify-between gap-6">
+        <header className="hidden lg:flex sticky top-0 z-20 h-16 bg-[var(--play-cream)]/92 backdrop-blur-md border-b-2 border-[#EDE2C8] px-8 items-center justify-between gap-6">
           <Breadcrumb
             items={[
               { label: portalTitle, onClick: () => onTabChange(navItems[0]?.id || activeTab) },
@@ -185,18 +204,18 @@ export function PortalShell({
         </header>
 
         {/* Mobile Header */}
-        <header className="lg:hidden sticky top-0 z-30 bg-academy-surface/95 backdrop-blur-md border-b border-academy-border px-4 h-14 flex items-center justify-between gap-3">
+        <header className="lg:hidden sticky top-0 z-30 bg-[var(--play-cream)]/95 backdrop-blur-md border-b-2 border-[#EDE2C8] px-4 h-15 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="p-2 -ms-2 rounded-[10px] text-academy-navy hover:bg-academy-surface-muted transition-colors cursor-pointer shrink-0"
+              className="p-2 -ms-2 rounded-[12px] text-[var(--play-sage)] hover:bg-[var(--play-sage-soft)] transition-colors cursor-pointer shrink-0"
               aria-label="Open portal menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <AcademyLogoMark size={22} />
-            <span className="text-sm font-semibold text-academy-navy truncate">
+            <AcademyLogoMark size={26} />
+            <span className="font-display-editorial text-sm font-extrabold text-[var(--play-ink)] truncate">
               {currentNav?.label || portalTitle}
             </span>
           </div>
@@ -282,11 +301,11 @@ export function PortalShell({
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation (Student Portal) */}
+      {/* Mobile Bottom Navigation (Student Portal — Section 05 inspired) */}
       {mobileBottomNav && (
         <nav
           aria-label="Quick navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-academy-surface/98 backdrop-blur-md border-t border-academy-border grid grid-cols-5 h-16 px-1"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--play-cream)]/98 backdrop-blur-md border-t-2 border-[#EDE2C8] grid grid-cols-5 h-[70px] px-1.5 shadow-[0_-6px_22px_rgba(47,93,70,0.08)]"
         >
           {navItems.slice(0, 5).map((item) => {
             const active = activeTab === item.id;
@@ -295,11 +314,19 @@ export function PortalShell({
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors cursor-pointer min-h-[44px] ${
-                  active ? 'text-academy-emerald' : 'text-academy-subtle'
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold transition-colors cursor-pointer min-h-[44px] ${
+                  active ? 'text-[var(--play-sage)]' : 'text-[var(--play-muted)]'
                 }`}
               >
-                {item.icon}
+                <span
+                  className={`inline-flex items-center justify-center w-11 h-7 rounded-full transition-all ${
+                    active
+                      ? 'bg-[var(--play-coral)] text-white shadow-[0_2px_0_rgba(217,94,66,0.35)]'
+                      : ''
+                  }`}
+                >
+                  {item.icon}
+                </span>
                 <span className="truncate max-w-full px-1">{item.label}</span>
               </button>
             );

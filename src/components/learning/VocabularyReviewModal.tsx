@@ -3,6 +3,14 @@ import { ChevronLeft, ChevronRight, Eye, RotateCcw } from 'lucide-react';
 import { useI18n } from '@/src/i18n/I18nContext';
 import type { VocabularyCard } from '@/src/types/academy';
 import { ArabicAudioButton, Button, Modal, ProgressBar } from '@/src/components/ui/AcademyUI';
+import { AlmLetterFace } from '@/src/components/ui/AlmMascots';
+
+const FLASHCARD_TONES = [
+  { key: 'sage' as const, bg: 'bg-[#2F5D46]', text: 'text-white', sub: 'text-white/80', divider: 'border-white/25' },
+  { key: 'gold' as const, bg: 'bg-[#D9A81F]', text: 'text-[#1F2D27]', sub: 'text-[#1F2D27]/75', divider: 'border-[#1F2D27]/20' },
+  { key: 'coral' as const, bg: 'bg-[#F27A5E]', text: 'text-white', sub: 'text-white/85', divider: 'border-white/25' },
+  { key: 'teal' as const, bg: 'bg-[#2A9D8F]', text: 'text-white', sub: 'text-white/85', divider: 'border-white/25' },
+];
 
 interface VocabularyReviewModalProps {
   open: boolean;
@@ -17,6 +25,8 @@ export function VocabularyReviewModal({ open, onClose, cards }: VocabularyReview
 
   const safeCards = cards.length > 0 ? cards : [];
   const current = safeCards[index] || safeCards[0];
+  const tone = FLASHCARD_TONES[index % FLASHCARD_TONES.length];
+  const leadLetter = (current?.arabic || '').replace(/[^\u0621-\u064A]/g, '')[0] || 'ا';
 
   const handleStep = (delta: number) => {
     setRevealed(false);
@@ -52,20 +62,25 @@ export function VocabularyReviewModal({ open, onClose, cards }: VocabularyReview
         <div className="space-y-5">
           <ProgressBar
             value={Math.round(((index + 1) / safeCards.length) * 100)}
-            height="sm"
+            tone="gold"
+            height="md"
           />
 
-          <div className="bg-academy-canvas border border-academy-border rounded-[16px] p-6 sm:p-8 text-center space-y-4">
-            <div className="text-xs font-mono text-academy-emerald uppercase tracking-wide">
+          {/* Section 06: Playful dashed colored flashcard */}
+          <div className={`play-flashcard ${tone.bg} ${tone.text} p-7 sm:p-9 text-center space-y-4 transition-colors duration-200`}>
+            <div className="relative z-10 flex justify-center">
+              <AlmLetterFace letter={leadLetter} tone={tone.key} size="md" />
+            </div>
+            <div className={`relative z-10 text-xs font-mono font-bold uppercase tracking-wide ${tone.sub}`}>
               {current.skill}
             </div>
-            <div className="font-arabic-content text-3xl sm:text-4xl font-semibold text-academy-navy leading-relaxed">
+            <div className="relative z-10 font-arabic-display text-4xl sm:text-5xl font-extrabold leading-relaxed">
               {current.arabic}
             </div>
-            <div className="text-xs sm:text-sm text-academy-subtle italic">
+            <div className={`relative z-10 text-xs sm:text-sm font-semibold italic ${tone.sub}`}>
               {current.transliteration}
             </div>
-            <div className="flex justify-center pt-1">
+            <div className="relative z-10 flex justify-center pt-1">
               <ArabicAudioButton
                 text={current.arabic}
                 label={lang === 'ar' ? 'استماع للنطق' : 'Listen'}
@@ -73,21 +88,25 @@ export function VocabularyReviewModal({ open, onClose, cards }: VocabularyReview
             </div>
 
             {revealed ? (
-              <div className="pt-4 border-t border-academy-border space-y-2 animate-gaa-in">
-                <div className="text-base font-semibold text-academy-navy">
+              <div className={`relative z-10 pt-4 border-t ${tone.divider} space-y-2 animate-gaa-in`}>
+                <div className="text-lg font-extrabold">
                   {lang === 'ar' ? current.meaningAr || current.meaningEn : current.meaningEn}
                 </div>
-                <div className="font-arabic-content text-base text-academy-ink pt-1">
+                <div className="font-arabic-content text-base pt-1 opacity-95">
                   {current.exampleAr}
                 </div>
-                <div className="text-xs text-academy-subtle">{current.exampleEn}</div>
+                <div className={`text-xs font-semibold ${tone.sub}`}>{current.exampleEn}</div>
               </div>
             ) : (
-              <div className="pt-3">
-                <Button variant="outline" size="sm" onClick={() => setRevealed(true)}>
+              <div className="relative z-10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setRevealed(true)}
+                  className="inline-flex items-center gap-2 bg-white text-[#1F2D27] hover:bg-[#FCF1CC] font-extrabold text-xs px-5 py-2.5 rounded-full shadow-[0_3px_0_rgba(31,45,39,0.16)] transition-all cursor-pointer"
+                >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{lang === 'ar' ? 'إظهار المعنى والمثال' : 'Reveal Meaning & Example'}</span>
-                </Button>
+                </button>
               </div>
             )}
           </div>
@@ -103,15 +122,19 @@ export function VocabularyReviewModal({ open, onClose, cards }: VocabularyReview
                 setIndex(0);
                 setRevealed(false);
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-academy-subtle hover:text-academy-navy cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#5A6B63] hover:text-[#2F5D46] cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{lang === 'ar' ? 'إعادة' : 'Restart'}</span>
             </button>
-            <Button variant="secondary" size="sm" onClick={() => handleStep(1)}>
+            <button
+              type="button"
+              onClick={() => handleStep(1)}
+              className="inline-flex items-center gap-1.5 bg-[#F27A5E] hover:bg-[#E5694B] text-white font-extrabold text-xs px-5 py-2.5 min-h-[40px] rounded-full shadow-[0_3px_0_rgba(165,64,42,0.45)] transition-all cursor-pointer"
+            >
               <span>{lang === 'ar' ? 'التالية' : 'Next'}</span>
               <ChevronRight className={`w-4 h-4 ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </Button>
+            </button>
           </div>
         </div>
       )}

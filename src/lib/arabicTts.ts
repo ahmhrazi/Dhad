@@ -16,11 +16,41 @@ interface TtsOptions {
 }
 
 const MAX_CLIENT_CACHE = 150;
+const COOLDOWN_STORAGE_KEY = 'abc_tts_cooldown_until';
 const audioDataUrlCache = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string | null>>();
 
 let activeAudioEl: HTMLAudioElement | null = null;
 let activePlaybackToken = 0;
+let ttsCooldownUntil = 0;
+
+function getTtsCooldownUntil(): number {
+  if (ttsCooldownUntil > Date.now()) return ttsCooldownUntil;
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = Number(window.sessionStorage.getItem(COOLDOWN_STORAGE_KEY) || 0);
+      if (stored > Date.now()) {
+        ttsCooldownUntil = stored;
+        return stored;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }
+  return 0;
+}
+
+function setTtsCooldown(retryAfterMs: number): void {
+  const safeMs = Math.min(Math.max(retryAfterMs, 15_000), 24 * 3600_000);
+  ttsCooldownUntil = Date.now() + safeMs;
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(COOLDOWN_STORAGE_KEY, String(ttsCooldownUntil));
+    } catch {
+      // ignore storage access issues
+    }
+  }
+}
 
 function getClientCached(key: string): string | null {
   const val = audioDataUrlCache.get(key);
@@ -66,6 +96,21 @@ function mapAiPlaybackRate(rate: number): number {
   return Math.min(1.35, Math.max(0.7, rate));
 }
 
+function pickArabicVoice(): SpeechSynthesisVoice | null {
+  try {
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+    return (
+      voices.find((v) => v.lang.toLowerCase() === 'ar-sa') ||
+      voices.find((v) => v.lang.toLowerCase() === 'ar-eg') ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('ar')) ||
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
 function playBrowserFallback(
   text: string,
   rate: number,
@@ -80,7 +125,13 @@ function playBrowserFallback(
   try {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'ar-SA';
+    const arabicVoice = pickArabicVoice();
+    if (arabicVoice) {
+      utter.voice = arabicVoice;
+      utter.lang = arabicVoice.lang;
+    } else {
+      utter.lang = 'ar-SA';
+    }
     utter.rate = rate;
     utter.onstart = () => {
       if (token === activePlaybackToken) onStart?.();
@@ -102,6 +153,10 @@ async function fetchGeminiAudioUrl(text: string, voice: ArabicTtsVoice): Promise
   const cached = getClientCached(key);
   if (cached) return cached;
 
+  if (Date.now() < getTtsCooldownUntil()) {
+    return null;
+  }
+
   const inflight = inFlightRequests.get(key);
   if (inflight) return inflight;
 
@@ -112,9 +167,26 @@ async function fetchGeminiAudioUrl(text: string, voice: ArabicTtsVoice): Promise
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, voice }),
       });
-      if (!res.ok) return null;
-      const payload = (await res.json()) as { audioBase64?: string; mimeType?: string };
-      if (!payload.audioBase64) return null;
+      if (!res.ok) {
+        if (res.status === 429) {
+          setTtsCooldown(15 * 60_000);
+        }
+        return null;
+      }
+      const payload = (await res.json()) as {
+        audioBase64?: string;
+        mimeType?: string;
+        fallback?: boolean;
+        retryAfterMs?: number;
+      };
+      if (payload.fallback || !payload.audioBase64) {
+        if (payload.retryAfterMs) {
+          setTtsCooldown(payload.retryAfterMs);
+        } else if (payload.fallback) {
+          setTtsCooldown(5 * 60_000);
+        }
+        return null;
+      }
       const mimeType = payload.mimeType || 'audio/wav';
       const dataUrl = `data:${mimeType};base64,${payload.audioBase64}`;
       setClientCached(key, dataUrl);
@@ -149,11 +221,13 @@ export async function playArabicSpeech({
 
   const cacheKey = `${voice}::${cleaned}`;
   const alreadyCached = getClientCached(cacheKey);
-  if (!alreadyCached) {
+  if (!alreadyCached && Date.now() >= getTtsCooldownUntil()) {
     onLoading?.(true);
   }
 
-  const dataUrl = alreadyCached ?? (await fetchGeminiAudioUrl(cleaned, voice));
+  const dataUrl =
+    alreadyCached ??
+    (Date.now() < getTtsCooldownUntil() ? null : await fetchGeminiAudioUrl(cleaned, voice));
   if (token !== activePlaybackToken) {
     onLoading?.(false);
     return;

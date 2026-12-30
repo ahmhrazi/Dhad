@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { I18nProvider } from '@/src/i18n/I18nContext';
 import { AuthProvider, useAuth } from '@/src/components/auth/AuthContext';
@@ -27,26 +27,76 @@ import type {
 } from '@/src/types/academy';
 import { PublicLandingPage } from '@/src/pages/public/PublicLandingPage';
 
-const PlacementTestPage = lazy(() =>
-  import('@/src/pages/public/PlacementTestPage').then((m) => ({ default: m.PlacementTestPage }))
+function isChunkLoadError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('Loading chunk') ||
+    msg.includes('ChunkLoadError')
+  );
+}
+
+function lazyWithRetry<T extends ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  chunkKey: string
+) {
+  return lazy(async () => {
+    const reloadFlag = `abc_chunk_reload_${chunkKey}`;
+    try {
+      const mod = await factory();
+      sessionStorage.removeItem(reloadFlag);
+      return mod;
+    } catch (err) {
+      if (!isChunkLoadError(err)) throw err;
+      // Retry once briefly in case the server just finished restarting
+      await new Promise((r) => setTimeout(r, 350));
+      try {
+        const mod = await factory();
+        sessionStorage.removeItem(reloadFlag);
+        return mod;
+      } catch (retryErr) {
+        if (
+          typeof window !== 'undefined' &&
+          !sessionStorage.getItem(reloadFlag)
+        ) {
+          sessionStorage.setItem(reloadFlag, '1');
+          window.location.reload();
+          return new Promise<{ default: T }>(() => {});
+        }
+        throw retryErr;
+      }
+    }
+  });
+}
+
+const PlacementTestPage = lazyWithRetry(
+  () => import('@/src/pages/public/PlacementTestPage').then((m) => ({ default: m.PlacementTestPage })),
+  'placement'
 );
-const OnboardingPage = lazy(() =>
-  import('@/src/pages/portals/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
+const OnboardingPage = lazyWithRetry(
+  () => import('@/src/pages/portals/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
+  'onboarding'
 );
-const StudentPortal = lazy(() =>
-  import('@/src/pages/portals/StudentPortal').then((m) => ({ default: m.StudentPortal }))
+const StudentPortal = lazyWithRetry(
+  () => import('@/src/pages/portals/StudentPortal').then((m) => ({ default: m.StudentPortal })),
+  'student'
 );
-const ParentPortal = lazy(() =>
-  import('@/src/pages/portals/ParentPortal').then((m) => ({ default: m.ParentPortal }))
+const ParentPortal = lazyWithRetry(
+  () => import('@/src/pages/portals/ParentPortal').then((m) => ({ default: m.ParentPortal })),
+  'parent'
 );
-const TeacherPortal = lazy(() =>
-  import('@/src/pages/portals/TeacherPortal').then((m) => ({ default: m.TeacherPortal }))
+const TeacherPortal = lazyWithRetry(
+  () => import('@/src/pages/portals/TeacherPortal').then((m) => ({ default: m.TeacherPortal })),
+  'teacher'
 );
-const AdminPortal = lazy(() =>
-  import('@/src/pages/portals/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+const AdminPortal = lazyWithRetry(
+  () => import('@/src/pages/portals/AdminPortal').then((m) => ({ default: m.AdminPortal })),
+  'admin'
 );
-const FinancePortal = lazy(() =>
-  import('@/src/pages/portals/FinancePortal').then((m) => ({ default: m.FinancePortal }))
+const FinancePortal = lazyWithRetry(
+  () => import('@/src/pages/portals/FinancePortal').then((m) => ({ default: m.FinancePortal })),
+  'finance'
 );
 
 function RouteLoadingFallback() {
@@ -383,7 +433,7 @@ function AcademyAppShell() {
     return (
       <div className="min-h-screen bg-academy-canvas flex flex-col items-center justify-center gap-3 px-4">
         <DhadMascot size="lg" floating />
-        <div className="text-sm text-academy-navy font-semibold">Loading alm…</div>
+        <div className="text-sm text-academy-navy font-semibold">Loading Arabic Best Class…</div>
       </div>
     );
   }
